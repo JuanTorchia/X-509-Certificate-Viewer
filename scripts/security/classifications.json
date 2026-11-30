@@ -6,12 +6,14 @@
     "scopes": [
       "build-plugin"
     ],
-    "reason": "IntelliJ Gradle 2.19.0 uses a localhost repository shim and path-template parameters, not the servlet getParameterMap/multipart parsing path described by this advisory. OSV has an unbounded introduced=0 range despite advisory last-known affected <2.4.0.Beta1. Build-only; retain raw finding pending upstream correction or fix.",
+    "reason": "CVE-2026-3260 is REJECTED by its CNA (Red Hat, 2026-07-07); GHSA stays unwithdrawn with range <2.4.0.Beta1 while OSV keeps an unbounded introduced=0 range. IntelliJ Gradle 2.19.0 uses a localhost repository shim and path-template parameters, not the servlet getParameterMap/multipart parsing path described by this advisory. Build-only; absent from the distributed plugin ZIP. Re-reviewed 2026-11-30; retain raw finding pending upstream feed correction.",
     "evidence": [
       "https://github.com/JetBrains/intellij-platform-gradle-plugin/blob/2.19.0/src/main/kotlin/org/jetbrains/intellij/platform/gradle/shim/Shim.kt",
-      "https://github.com/advisories/GHSA-3x3v-w654-m28m"
+      "https://github.com/advisories/GHSA-3x3v-w654-m28m",
+      "https://cveawg.mitre.org/api/cve/CVE-2026-3260",
+      "https://api.osv.dev/v1/vulns/GHSA-3x3v-w654-m28m"
     ],
     "issue": "https://github.com/JuanTorchia/X-509-Certificate-Viewer/issues/62",
-    "expires": "2026-12-02"
+    "expires": "2026-12-30"
   }
 ]
