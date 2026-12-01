@@ -82,6 +82,11 @@ Current IntelliJ file associations:
 | `.p12`, `.pfx` | PKCS#12 keystore |
 | `.jks`, `.jceks` | Java keystore |
 
+`.pem`, `.crt` and `.cer` files are text files: they open in the certificate
+viewer with a **Text** tab next to it, so you can edit them and Find in Files
+searches their content. The viewer re-reads unsaved edits when you switch back
+to it. DER and keystore files open in the viewer only.
+
 Input size limits:
 
 | Input type | Maximum size |
