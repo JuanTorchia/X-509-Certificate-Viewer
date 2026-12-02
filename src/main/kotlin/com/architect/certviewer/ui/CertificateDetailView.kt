@@ -1,17 +1,29 @@
 package com.architect.certviewer.ui
 
 import com.architect.certviewer.X509ParserService
+import com.architect.certviewer.asn1.Asn1Node
+import com.architect.certviewer.asn1.Asn1Tree
+import com.architect.certviewer.asn1.DerException
+import com.architect.certviewer.model.CertificateRequest
+import com.architect.certviewer.model.PublicKeys
+import com.architect.certviewer.model.Validity
+import com.architect.certviewer.model.ValidityLevel
+import com.architect.certviewer.model.ValiditySummary
 import com.architect.certviewer.bundle.BundleFinding
 import com.architect.certviewer.bundle.BundleSeverity
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
+import com.intellij.ui.components.panels.VerticalLayout
+import com.intellij.ui.treeStructure.Tree
+import com.intellij.util.ui.tree.TreeUtil
 import com.intellij.ide.BrowserUtil
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
@@ -21,9 +33,15 @@ import java.awt.datatransfer.StringSelection
 import java.awt.geom.RoundRectangle2D
 import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateNotYetValidException
+import java.security.MessageDigest
+import java.security.cert.X509CRL
 import java.security.cert.X509Certificate
 import java.util.*
+import java.util.concurrent.atomic.AtomicInteger
+import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.tree.DefaultMutableTreeNode
+import javax.swing.tree.DefaultTreeModel
 import javax.swing.SwingConstants
 import javax.swing.JProgressBar
 
@@ -51,9 +69,24 @@ class CertificateDetailView {
         content.add(scrollPane, BorderLayout.CENTER)
     }
 
+    // Loading placeholders are posted from the EDT and results from a pooled thread, possibly under different
+    // modality states, so they can arrive out of order. Each update carries the load it belongs to: a result
+    // wins over the placeholder of the same load, and nothing older replaces something newer.
+    private val requested = AtomicInteger()
+    private var rendered = 0
+
+    private fun render(token: Int, isResult: Boolean, update: () -> Unit) {
+        ApplicationManager.getApplication().invokeLater({
+            if (token > rendered || (isResult && token == rendered)) {
+                rendered = token
+                update()
+            }
+        }, ModalityState.any())
+    }
+
     /** Placeholder shown while the file is read and parsed off the EDT. */
     fun displayLoading() {
-        ApplicationManager.getApplication().invokeLater {
+        render(requested.incrementAndGet(), isResult = false) {
             statusLabel.text = "Loading certificate..."
             statusLabel.foreground = UIUtil.getLabelForeground()
             scrollContent.removeAll()
@@ -72,22 +105,38 @@ class CertificateDetailView {
         certs: List<X509Certificate>,
         bundleFindings: List<BundleFinding> = emptyList(),
         onReorderChain: (() -> Unit)? = null,
+        onForgetPassword: (() -> Unit)? = null,
     ) {
-        ApplicationManager.getApplication().invokeLater {
-            scrollContent.removeAll()
-            if (certs.isEmpty()) {
-                statusLabel.text = "No certificates found"
-                statusLabel.foreground = UIUtil.getErrorForeground()
-                return@invokeLater
+        val banners = mutableListOf<() -> JComponent>()
+        Validity.summarize(certs)?.let { summary -> banners += { createValidityBanner(summary) } }
+        if (bundleFindings.isNotEmpty()) banners += { createBundleReviewBanner(bundleFindings, onReorderChain) }
+        if (onForgetPassword != null) {
+            banners += {
+                linkRow("The keystore password is remembered in the IDE password safe.", "Forget password", onForgetPassword)
             }
+        }
+        showPage("Certificate Analysis", banners, connectCards = true, certs.mapIndexed { index, cert -> { createCertificateCard(cert, index == 0) } })
+    }
 
-            statusLabel.text = "Certificate Analysis"
+    fun displayRequests(requests: List<CertificateRequest>) {
+        showPage("Certificate Signing Request", emptyList(), connectCards = false, requests.map { request -> { createRequestCard(request) } })
+    }
+
+    fun displayRevocationLists(crls: List<X509CRL>) {
+        showPage("Certificate Revocation List", emptyList(), connectCards = false, crls.map { crl -> { createCrlCard(crl) } })
+    }
+
+    // Components are created on the EDT, hence the factories.
+    private fun showPage(title: String, banners: List<() -> JComponent>, connectCards: Boolean, cards: List<() -> JComponent>) {
+        render(requested.get(), isResult = true) {
+            scrollContent.removeAll()
+            statusLabel.text = title
             statusLabel.foreground = UIUtil.getLabelForeground()
-            
+
             val headerPanel = JPanel(BorderLayout())
             headerPanel.isOpaque = false
             headerPanel.add(statusLabel, BorderLayout.WEST)
-            
+
             val supportLink = ActionLink("Support this Plugin").apply {
                 addActionListener {
                     BrowserUtil.browse("https://github.com/sponsors/JuanTorchia")
@@ -99,14 +148,17 @@ class CertificateDetailView {
                 border = JBUI.Borders.empty(12, 0, 18, 5)
             }
             headerPanel.add(supportLink, BorderLayout.EAST)
-            
+            if (banners.isNotEmpty()) {
+                val bannerStack = JPanel(VerticalLayout(0))
+                bannerStack.isOpaque = false
+                banners.forEach { bannerStack.add(it()) }
+                headerPanel.add(bannerStack, BorderLayout.SOUTH)
+            }
+
             val mainPanel = JPanel(BorderLayout())
             mainPanel.isOpaque = false
             mainPanel.add(headerPanel, BorderLayout.NORTH)
-            if (bundleFindings.isNotEmpty()) {
-                headerPanel.add(createBundleReviewBanner(bundleFindings, onReorderChain), BorderLayout.SOUTH)
-            }
-            
+
             val contentPanel = JPanel(GridBagLayout())
             contentPanel.isOpaque = false
             val gbc = GridBagConstraints().apply {
@@ -116,13 +168,12 @@ class CertificateDetailView {
                 fill = GridBagConstraints.HORIZONTAL
                 insets = JBUI.insets(0, 0, 15, 0)
             }
-            
-            certs.forEachIndexed { index, cert ->
-                val card = createCertificateCard(cert, index == 0)
-                contentPanel.add(card, gbc)
+
+            cards.forEachIndexed { index, card ->
+                contentPanel.add(card(), gbc)
                 gbc.gridy++
-                
-                if (index < certs.size - 1) {
+
+                if (connectCards && index < cards.size - 1) {
                     val arrowLabel = JBLabel(AllIcons.General.ArrowDown).apply {
                         horizontalAlignment = SwingConstants.CENTER
                         foreground = JBColor.GRAY
@@ -132,7 +183,7 @@ class CertificateDetailView {
                     gbc.gridy++
                 }
             }
-            
+
             mainPanel.add(contentPanel, BorderLayout.CENTER)
             scrollContent.add(mainPanel, BorderLayout.NORTH)
             content.revalidate()
@@ -140,11 +191,38 @@ class CertificateDetailView {
         }
     }
 
-    private fun createBundleReviewBanner(findings: List<BundleFinding>, onReorderChain: (() -> Unit)?): JPanel {
-        val banner = RoundedPanel(12)
-        banner.background = if (JBColor.isBright()) Color(255, 248, 230) else Color(58, 52, 38)
-        banner.border = JBUI.Borders.empty(12, 16)
+    private fun createValidityBanner(summary: ValiditySummary): JPanel {
+        val (icon, background) = when (summary.level) {
+            ValidityLevel.EXPIRED -> AllIcons.General.Error to JBColor(Color(255, 235, 235), Color(70, 40, 40))
+            ValidityLevel.NOT_YET_VALID, ValidityLevel.EXPIRING -> AllIcons.General.Warning to JBColor(Color(255, 248, 230), Color(58, 52, 38))
+            ValidityLevel.VALID -> AllIcons.General.InspectionsOK to JBColor(Color(235, 248, 235), Color(38, 55, 40))
+        }
+        return bannerOf(background, JBLabel("<html>${StringUtil.escapeXmlEntities(summary.message)}</html>", icon, SwingConstants.LEADING).apply {
+            setAllowAutoWrapping(true)
+        })
+    }
 
+    private fun linkRow(text: String, link: String, action: () -> Unit): JPanel {
+        val row = JPanel(BorderLayout(8, 0))
+        row.isOpaque = false
+        row.add(JBLabel(text, AllIcons.General.Information, SwingConstants.LEADING), BorderLayout.CENTER)
+        row.add(ActionLink(link) { action() }, BorderLayout.EAST)
+        return bannerOf(JBColor(Color(240, 244, 250), Color(45, 50, 58)), row)
+    }
+
+    private fun bannerOf(background: Color, body: JComponent): JPanel {
+        val banner = RoundedPanel(12)
+        banner.background = background
+        banner.border = JBUI.Borders.empty(12, 16)
+        banner.add(body, BorderLayout.CENTER)
+        val wrapper = JPanel(BorderLayout())
+        wrapper.isOpaque = false
+        wrapper.border = JBUI.Borders.emptyBottom(15)
+        wrapper.add(banner, BorderLayout.CENTER)
+        return wrapper
+    }
+
+    private fun createBundleReviewBanner(findings: List<BundleFinding>, onReorderChain: (() -> Unit)?): JPanel {
         val rows = JPanel(GridBagLayout())
         rows.isOpaque = false
         val gbc = GridBagConstraints().apply {
@@ -171,36 +249,98 @@ class CertificateDetailView {
             gbc.gridy++
             rows.add(ActionLink("Reorder chain") { onReorderChain() }, gbc)
         }
-        banner.add(rows, BorderLayout.CENTER)
-
-        val wrapper = JPanel(BorderLayout())
-        wrapper.isOpaque = false
-        wrapper.border = JBUI.Borders.emptyBottom(15)
-        wrapper.add(banner, BorderLayout.CENTER)
-        return wrapper
+        return bannerOf(JBColor(Color(255, 248, 230), Color(58, 52, 38)), rows)
     }
 
     private fun createCertificateCard(cert: X509Certificate, isLeaf: Boolean): JPanel {
         val parser = service<X509ParserService>()
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "Subject" to cert.subjectX500Principal.name
+        rows += "Issuer" to cert.issuerX500Principal.name
+        rows += "Serial" to cert.serialNumber.toString(16).uppercase()
+        rows += "Not Before" to Validity.date(cert.notBefore.toInstant())
+        rows += "Not After" to Validity.date(cert.notAfter.toInstant())
+        rows += "Public Key" to PublicKeys.describe(cert.publicKey)
+        rows += "Signature" to cert.sigAlgName
+        rows += "SHA-256" to parser.getFingerprint(cert, "SHA-256")
+        rows += "SHA-1" to parser.getFingerprint(cert, "SHA-1")
+
+        // Common X.509 extensions, shown only when present. Read-only
+        // metadata: no trust, path, or revocation validation is implied.
+        parser.getSubjectAlternativeNames(cert).takeIf { it.isNotEmpty() }
+            ?.let { rows += "Subject Alt Names" to it.joinToString(", ") }
+        parser.getKeyUsageLabels(cert).takeIf { it.isNotEmpty() }
+            ?.let { rows += "Key Usage" to it.joinToString(", ") }
+        parser.getExtendedKeyUsageLabels(cert).takeIf { it.isNotEmpty() }
+            ?.let { rows += "Extended Key Usage" to it.joinToString(", ") }
+        rows += "Basic Constraints" to parser.getBasicConstraintsLabel(cert)
+        parser.getSubjectKeyIdentifierHex(cert)
+            ?.let { rows += "Subject Key ID" to it }
+
+        val status = getStatusInfo(cert)
+        return createCard(
+            if (isLeaf) "Main Certificate" else "Issuer Certificate",
+            RoundedBadge(status.text, status.icon, status.color),
+            rows,
+            createValidityProgress(cert),
+            cert.encoded,
+        )
+    }
+
+    private fun createRequestCard(request: CertificateRequest): JPanel {
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "Subject" to request.subject.name.ifEmpty { "(empty)" }
+        rows += "Public Key" to (request.publicKey?.let(PublicKeys::describe) ?: request.publicKeyAlgorithmOid)
+        rows += "Signature" to request.signatureAlgorithm
+        if (request.subjectAlternativeNames.isNotEmpty()) rows += "Subject Alt Names" to request.subjectAlternativeNames.joinToString(", ")
+        rows += "SHA-256" to sha256(request.encoded)
+
+        val badge = when (request.signatureValid) {
+            true -> RoundedBadge("Signature OK", AllIcons.General.InspectionsOK, Color(80, 200, 80))
+            false -> RoundedBadge("Bad Signature", AllIcons.General.Error, UIUtil.getErrorForeground())
+            null -> RoundedBadge("Signature Not Checked", AllIcons.General.Information, JBColor.GRAY)
+        }
+        return createCard("Signing Request", badge, rows, null, request.encoded)
+    }
+
+    private fun createCrlCard(crl: X509CRL): JPanel {
+        val revoked = crl.revokedCertificates.orEmpty().sortedBy { it.revocationDate }
+        val rows = mutableListOf<Pair<String, String>>()
+        rows += "Issuer" to crl.issuerX500Principal.name
+        rows += "This Update" to Validity.date(crl.thisUpdate.toInstant())
+        crl.nextUpdate?.let { rows += "Next Update" to Validity.date(it.toInstant()) }
+        rows += "Signature" to crl.sigAlgName
+        rows += "Revoked" to "${revoked.size} ${if (revoked.size == 1) "certificate" else "certificates"}"
+        revoked.take(MAX_REVOKED_ROWS).forEach { entry ->
+            val reason = entry.revocationReason?.let { " ($it)" } ?: ""
+            rows += "  Serial ${entry.serialNumber.toString(16).uppercase()}" to "${Validity.date(entry.revocationDate.toInstant())}$reason"
+        }
+        if (revoked.size > MAX_REVOKED_ROWS) rows += "" to "… and ${revoked.size - MAX_REVOKED_ROWS} more"
+        rows += "SHA-256" to sha256(crl.encoded)
+
+        val stale = crl.nextUpdate?.before(Date()) == true
+        val badge = if (stale) {
+            RoundedBadge("Past Next Update", AllIcons.General.Warning, JBColor.ORANGE)
+        } else {
+            RoundedBadge("Current", AllIcons.General.InspectionsOK, Color(80, 200, 80))
+        }
+        return createCard("Revocation List", badge, rows, null, crl.encoded)
+    }
+
+    private fun createCard(title: String, badge: JComponent, rows: List<Pair<String, String>>, footer: JComponent?, der: ByteArray): JPanel {
         val card = RoundedPanel(16)
         card.background = if (JBColor.isBright()) Color(245, 247, 249) else Color(43, 45, 48)
         card.border = JBUI.Borders.empty(20)
 
-        // Header with Badge
         val header = JPanel(BorderLayout())
         header.isOpaque = false
-        val title = JBLabel(if (isLeaf) "Main Certificate" else "Issuer Certificate").apply {
-            font = font.deriveFont(Font.BOLD, 14f)
-        }
-        
-        val statusInfo = getStatusInfo(cert)
-        val badge = RoundedBadge(statusInfo.text, statusInfo.icon, statusInfo.color)
-        
-        header.add(title, BorderLayout.WEST)
+        header.add(JBLabel(title).apply { font = font.deriveFont(Font.BOLD, 14f) }, BorderLayout.WEST)
         header.add(badge, BorderLayout.EAST)
         header.border = JBUI.Borders.emptyBottom(15)
+        val treeHolder = JPanel(BorderLayout())
+        treeHolder.isOpaque = false
+        header.add(createAsn1Toggle(der, treeHolder).apply { border = JBUI.Borders.emptyTop(6) }, BorderLayout.SOUTH)
 
-        // Details using GridBagLayout for better alignment
         val detailsPanel = JPanel(GridBagLayout())
         detailsPanel.isOpaque = false
         val dGbc = GridBagConstraints().apply {
@@ -209,53 +349,69 @@ class CertificateDetailView {
             anchor = GridBagConstraints.WEST
             insets = JBUI.insets(5, 0, 5, 10)
         }
-
-        fun addRow(label: String, value: String) {
+        rows.forEach { (label, value) ->
             dGbc.gridx = 0
-            detailsPanel.add(JBLabel(label).apply { 
+            dGbc.weightx = 0.0
+            dGbc.fill = GridBagConstraints.NONE
+            detailsPanel.add(JBLabel(label).apply {
                 foreground = JBColor.GRAY
                 font = UIUtil.getLabelFont(UIUtil.FontSize.SMALL)
             }, dGbc)
-            
             dGbc.gridx = 1
             dGbc.weightx = 1.0
             dGbc.fill = GridBagConstraints.HORIZONTAL
             detailsPanel.add(createCopyableLabel(value), dGbc)
-            
             dGbc.gridy++
-            dGbc.weightx = 0.0
-            dGbc.fill = GridBagConstraints.NONE
         }
 
-        addRow("Subject", cert.subjectX500Principal.name)
-        addRow("Issuer", cert.issuerX500Principal.name)
-        addRow("Serial", cert.serialNumber.toString(16).uppercase())
-        addRow("SHA-256", parser.getFingerprint(cert, "SHA-256"))
+        val south = JPanel(VerticalLayout(10))
+        south.isOpaque = false
+        footer?.let(south::add)
+        south.add(treeHolder)
 
-        // Common X.509 extensions, shown only when present. Read-only
-        // metadata: no trust, path, or revocation validation is implied.
-        parser.getSubjectAlternativeNames(cert).takeIf { it.isNotEmpty() }
-            ?.let { addRow("Subject Alt Names", it.joinToString(", ")) }
-        parser.getKeyUsageLabels(cert).takeIf { it.isNotEmpty() }
-            ?.let { addRow("Key Usage", it.joinToString(", ")) }
-        parser.getExtendedKeyUsageLabels(cert).takeIf { it.isNotEmpty() }
-            ?.let { addRow("Extended Key Usage", it.joinToString(", ")) }
-        parser.getBasicConstraintsLabel(cert).let { addRow("Basic Constraints", it) }
-        parser.getSubjectKeyIdentifierHex(cert)
-            ?.let { addRow("Subject Key ID", it) }
-
-        // Progress Bar
-        val progressPanel = createValidityProgress(cert)
-        
         val mainContent = JPanel(BorderLayout(0, 10))
         mainContent.isOpaque = false
         mainContent.add(header, BorderLayout.NORTH)
         mainContent.add(detailsPanel, BorderLayout.CENTER)
-        mainContent.add(progressPanel, BorderLayout.SOUTH)
-        
+        mainContent.add(south, BorderLayout.SOUTH)
+
         card.add(mainContent, BorderLayout.CENTER)
         return card
     }
+
+    /** Collapsed by default; the tree is built only when the user opens it. The link sits in the card header, the tree below the details. */
+    private fun createAsn1Toggle(der: ByteArray, treeHolder: JPanel): ActionLink {
+        val toggle = ActionLink(SHOW_ASN1)
+        toggle.addActionListener {
+            if (treeHolder.componentCount > 0) {
+                treeHolder.removeAll()
+                toggle.text = SHOW_ASN1
+            } else {
+                treeHolder.add(createAsn1Tree(der), BorderLayout.CENTER)
+                toggle.text = HIDE_ASN1
+            }
+            treeHolder.revalidate()
+            treeHolder.repaint()
+        }
+        return toggle
+    }
+
+    private fun createAsn1Tree(der: ByteArray): JComponent {
+        val root = try {
+            Asn1Tree.build(der)
+        } catch (e: DerException) {
+            return JBLabel("Cannot decode ASN.1: ${e.message}").apply { foreground = UIUtil.getErrorForeground() }
+        }
+        fun toTreeNode(node: Asn1Node): DefaultMutableTreeNode =
+            DefaultMutableTreeNode(node.label).also { treeNode -> node.children.forEach { treeNode.add(toTreeNode(it)) } }
+        val tree = Tree(DefaultTreeModel(toTreeNode(root)))
+        tree.isOpaque = false
+        TreeUtil.expand(tree, 2)
+        return tree
+    }
+
+    private fun sha256(der: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(der).joinToString(":") { "%02X".format(it) }
 
     private fun getStatusInfo(cert: X509Certificate): StatusInfo {
         return try {
@@ -343,7 +499,7 @@ class CertificateDetailView {
     }
 
     fun displayError(message: String) {
-        ApplicationManager.getApplication().invokeLater {
+        render(requested.get(), isResult = true) {
             statusLabel.text = "Error loading certificate"
             statusLabel.foreground = UIUtil.getErrorForeground()
             scrollContent.removeAll()
@@ -398,5 +554,11 @@ class CertificateDetailView {
             g2.fill(RoundRectangle2D.Float(0f, 0f, width.toFloat(), height.toFloat(), 12f, 12f))
             g2.dispose()
         }
+    }
+
+    private companion object {
+        const val SHOW_ASN1 = "Show ASN.1 structure"
+        const val HIDE_ASN1 = "Hide ASN.1 structure"
+        const val MAX_REVOKED_ROWS = 50
     }
 }

@@ -11,13 +11,15 @@
     and keystore files from the Project view and review the metadata developers
     usually need before reaching for terminal commands.
     <br/><br/>
-    Supported inputs include PEM, DER, CRT, CER, PKCS#12, JKS, and JCEKS files.
+    Supported inputs include PEM, DER, CRT, CER, P7B/P7C (PKCS#7), CSR (PKCS#10), CRL, PKCS#12, JKS, and JCEKS files.
+    A certificate saved as .txt or .key is recognised from its content.
     <br/><br/>
     What it shows:
     <ul>
-      <li>Inspect subject, issuer, serial number, and validity dates.</li>
-      <li>Open PEM, DER, CRT, and CER certificate files in a dedicated viewer.</li>
-      <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required.</li>
+      <li>Inspect subject, issuer, serial number, validity dates, key algorithm and size, signature algorithm, and SHA-1/SHA-256 fingerprints.</li>
+      <li>A validity banner on every file: expired, expiring within 30 days, or valid with the earliest expiry date.</li>
+      <li>Open PEM, DER, CRT, CER, P7B and P7C certificate files, CSRs and CRLs in a dedicated viewer, with an ASN.1 structure view.</li>
+      <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; tick Remember password to keep it in the IDE password safe.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
       <li>Review PEM bundles: a private key that does not match its certificate, chains out of order (with a quick fix to reorder them) and missing intermediates.</li>
     </ul>
@@ -30,6 +32,16 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.2.0</b></p>
+    <ul>
+      <li>New formats: PKCS#7 certificate bundles (.p7b, .p7c, PEM or DER), PKCS#10 signing requests (.csr, .req: subject, key, SANs and a signature check) and CRLs (.crl: issuer, update dates and revoked serials).</li>
+      <li>Opened by content: a certificate, request or CRL saved as .txt, .key or a file without extension opens in the viewer, next to its Text tab. Private keys and ordinary text are left to the text editor.</li>
+      <li>A validity banner on every file: expired, not yet valid, expiring within 30 days, or valid with the earliest expiry date.</li>
+      <li>Certificate cards show Not Before/Not After, public key algorithm and size, signature algorithm and the SHA-1 fingerprint, and every card has a Show ASN.1 structure view.</li>
+      <li>Keystore password dialog: Remember password (unticked by default) stores it in the IDE password safe; a stale password is dropped, and the viewer offers Forget password.</li>
+      <li>An occasional Marketplace rating request: never in the first session, at most twice, with Don't ask again and a switch in Settings | Tools | CertView X.509.</li>
+      <li>Still offline: no network requests, and private key bytes are never shown.</li>
+    </ul>
     <p><b>1.1.0</b></p>
     <ul>
       <li>PEM bundle review for .pem, .crt and .cer files with several blocks or a certificate and key pair: a private key that does not match the certificate (error), an encrypted key that cannot be checked (info), a chain out of leaf → intermediates → root order (warning, with a Reorder certificate chain quick fix that keeps the PEM blocks), and a missing intermediate (info). Findings show in the Text tab and as a banner in the certificate viewer.</li>
@@ -52,12 +64,12 @@
         
         <fileType name="Certificate File" 
                   implementationClass="com.architect.certviewer.CertificateFileType" 
-                  extensions="der;p12;pfx;jks;jceks"/>
+                  extensions="der;p7b;p7c;crl;p12;pfx;jks;jceks"/>
 
         <fileType name="PEM Certificate"
                   implementationClass="com.architect.certviewer.PemFileType"
                   fieldName="INSTANCE"
-                  extensions="pem;crt;cer"/>
+                  extensions="pem;crt;cer;cert;csr;req"/>
 
         <localInspection language="TEXT"
                          shortName="PemBundleReview"
@@ -66,6 +78,13 @@
                          enabledByDefault="true"
                          level="WARNING"
                          implementationClass="com.architect.certviewer.bundle.PemBundleInspection"/>
+
+        <notificationGroup id="CertView X.509" displayType="BALLOON"/>
+
+        <applicationConfigurable parentId="tools"
+                                 id="com.architect.certviewer.settings"
+                                 displayName="CertView X.509"
+                                 instance="com.architect.certviewer.settings.CertViewConfigurable"/>
     </extensions>
 
     <actions>

@@ -13,6 +13,8 @@ import com.intellij.ide.starter.plugins.PluginConfigurator
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
 import com.intellij.driver.sdk.ui.ui
+import com.intellij.driver.sdk.ui.UiRobot
+import com.intellij.driver.client.Remote
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -108,17 +110,82 @@ class MarketplaceSandboxSmokeTest {
 
             val uiRobot = ui
             uiRobot.x { byVisibleText("PEM bundle review") }
-            uiRobot.x { byVisibleText("Reorder chain") }.click()
-
-            val deadline = System.currentTimeMillis() + 30_000
-            while (uiRobot.xx { byVisibleText("PEM bundle review") }.list().isNotEmpty() && System.currentTimeMillis() < deadline) {
-                Thread.sleep(500)
-            }
+            pressUntil(uiRobot, "Reorder chain", "the reordered chain") { uiRobot.xx { byVisibleText("PEM bundle review") }.list().isEmpty() }
             assertTrue(
                 uiRobot.xx { byVisibleText("PEM bundle review") }.list().isEmpty(),
                 "Reordering the chain must clear the bundle review banner",
             )
             uiRobot.x { byVisibleText("Certificate Analysis") }
+        }
+    }
+
+    @Test
+    fun opensCertificateSavedAsTxtWithAsn1View(@TempDir projectDir: Path) {
+        val pluginPath = System.getProperty("path.to.build.plugin")
+            ?: error("Missing path.to.build.plugin system property")
+        projectDir.resolve("exported-certificate.txt").writeText("Exported from the portal:\n$DEMO_CERTIFICATE_PEM\n")
+
+        Starter.newContext(
+            testName = "certificateByContent",
+            testCase = TestCase(
+                IdeProductProvider.IU,
+                projectInfo = LocalProjectInfo(projectDir),
+            ).withVersion("2026.1.3"),
+        ).apply {
+            PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
+        }.runIdeWithDriver().useDriverAndCloseIde {
+            val projectOpenDeadline = System.currentTimeMillis() + 60_000
+            while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
+                Thread.sleep(1_000)
+            }
+            if (getOpenProjects().isEmpty()) {
+                error("Timed out waiting for IntelliJ to open the sandbox test project")
+            }
+
+            withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) {
+                val project = singleProject()
+                val file = findFile("exported-certificate.txt", project) ?: error("Fixture was not found in the test project")
+                val openedEditors = service(FileEditorManager::class, project).openFile(file, true, true)
+                assertEquals(2, openedEditors.size, "A certificate saved as .txt should open in the viewer plus its Text tab")
+            }
+
+            val uiRobot = ui
+            uiRobot.x { byVisibleText("Certificate Analysis") }
+            uiRobot.x { byVisibleText("Not After") }
+            uiRobot.x { byVisibleText("Public Key") }
+            assertTrue(
+                uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
+                "The viewer must render the .txt certificate without an error state",
+            )
+            pressUntil(uiRobot, "Show ASN.1 structure", "the expanded ASN.1 view") {
+                uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() ||
+                    uiRobot.xx("//div[contains(@visible_text, 'SEQUENCE (3 elements)')]").list().isNotEmpty()
+            }
+        }
+    }
+
+    // The viewer can re-render right after it first appears (the Text tab's document loading), leaving a found
+    // component detached. Press every current match on the EDT, without robot mouse events that can land on a
+    // re-laid-out component, until the expected state shows.
+    private fun pressUntil(uiRobot: UiRobot, text: String, what: String, done: () -> Boolean) {
+        waitUntil(60_000, what) {
+            done() || run {
+                uiRobot.xx { byVisibleText(text) }.list().forEach { link ->
+                    link.driver.withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) { cast(link.component, AbstractButtonRef::class).doClick() }
+                }
+                // A toggle pressed twice closes again, so give a slow runner time to show the result.
+                val settled = System.currentTimeMillis() + 10_000
+                while (!done() && System.currentTimeMillis() < settled) Thread.sleep(500)
+                done()
+            }
+        }
+    }
+
+    private fun waitUntil(timeoutMillis: Long, what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (!condition()) {
+            if (System.currentTimeMillis() > deadline) error("Timed out waiting for $what")
+            Thread.sleep(1_000)
         }
     }
 
@@ -146,4 +213,9 @@ class MarketplaceSandboxSmokeTest {
             -----END CERTIFICATE-----
         """.trimIndent()
     }
+}
+
+@Remote("javax.swing.AbstractButton")
+interface AbstractButtonRef {
+    fun doClick()
 }
