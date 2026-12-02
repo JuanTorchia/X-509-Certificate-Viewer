@@ -13,6 +13,8 @@ import com.intellij.ide.starter.plugins.PluginConfigurator
 import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
 import com.intellij.driver.sdk.ui.ui
+import com.intellij.driver.sdk.ui.UiRobot
+import com.intellij.driver.client.Remote
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -108,12 +110,7 @@ class MarketplaceSandboxSmokeTest {
 
             val uiRobot = ui
             uiRobot.x { byVisibleText("PEM bundle review") }
-            uiRobot.x { byVisibleText("Reorder chain") }.click()
-
-            val deadline = System.currentTimeMillis() + 30_000
-            while (uiRobot.xx { byVisibleText("PEM bundle review") }.list().isNotEmpty() && System.currentTimeMillis() < deadline) {
-                Thread.sleep(500)
-            }
+            pressUntil(uiRobot, "Reorder chain", "the reordered chain") { uiRobot.xx { byVisibleText("PEM bundle review") }.list().isEmpty() }
             assertTrue(
                 uiRobot.xx { byVisibleText("PEM bundle review") }.list().isEmpty(),
                 "Reordering the chain must clear the bundle review banner",
@@ -160,10 +157,22 @@ class MarketplaceSandboxSmokeTest {
                 uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
                 "The viewer must render the .txt certificate without an error state",
             )
-            // The viewer re-renders once the Text tab's document loads; wait for the settled card.
-            waitUntil(60_000, "the ASN.1 toggle") { uiRobot.xx { byVisibleText("Show ASN.1 structure") }.list().isNotEmpty() }
-            uiRobot.x { byVisibleText("Show ASN.1 structure") }.click()
-            waitUntil(30_000, "the expanded ASN.1 view") { uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() }
+            pressUntil(uiRobot, "Show ASN.1 structure", "the expanded ASN.1 view") { uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() }
+        }
+    }
+
+    // The viewer can re-render right after it first appears (the Text tab's document loading), leaving a found
+    // component detached. Press every current match on the EDT, without robot mouse events that can land on a
+    // re-laid-out component, until the expected state shows.
+    private fun pressUntil(uiRobot: UiRobot, text: String, what: String, done: () -> Boolean) {
+        waitUntil(60_000, what) {
+            done() || run {
+                uiRobot.xx { byVisibleText(text) }.list().forEach { link ->
+                    link.driver.withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) { cast(link.component, AbstractButtonRef::class).doClick() }
+                }
+                Thread.sleep(2_000)
+                done()
+            }
         }
     }
 
@@ -199,4 +208,9 @@ class MarketplaceSandboxSmokeTest {
             -----END CERTIFICATE-----
         """.trimIndent()
     }
+}
+
+@Remote("javax.swing.AbstractButton")
+interface AbstractButtonRef {
+    fun doClick()
 }

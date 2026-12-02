@@ -14,6 +14,7 @@ import com.architect.certviewer.bundle.BundleSeverity
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.components.service
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.ui.JBColor
@@ -36,6 +37,7 @@ import java.security.MessageDigest
 import java.security.cert.X509CRL
 import java.security.cert.X509Certificate
 import java.util.*
+import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.tree.DefaultMutableTreeNode
@@ -67,9 +69,24 @@ class CertificateDetailView {
         content.add(scrollPane, BorderLayout.CENTER)
     }
 
+    // Loading placeholders are posted from the EDT and results from a pooled thread, possibly under different
+    // modality states, so they can arrive out of order. Each update carries the load it belongs to: a result
+    // wins over the placeholder of the same load, and nothing older replaces something newer.
+    private val requested = AtomicInteger()
+    private var rendered = 0
+
+    private fun render(token: Int, isResult: Boolean, update: () -> Unit) {
+        ApplicationManager.getApplication().invokeLater({
+            if (token > rendered || (isResult && token == rendered)) {
+                rendered = token
+                update()
+            }
+        }, ModalityState.any())
+    }
+
     /** Placeholder shown while the file is read and parsed off the EDT. */
     fun displayLoading() {
-        ApplicationManager.getApplication().invokeLater {
+        render(requested.incrementAndGet(), isResult = false) {
             statusLabel.text = "Loading certificate..."
             statusLabel.foreground = UIUtil.getLabelForeground()
             scrollContent.removeAll()
@@ -111,7 +128,7 @@ class CertificateDetailView {
 
     // Components are created on the EDT, hence the factories.
     private fun showPage(title: String, banners: List<() -> JComponent>, connectCards: Boolean, cards: List<() -> JComponent>) {
-        ApplicationManager.getApplication().invokeLater {
+        render(requested.get(), isResult = true) {
             scrollContent.removeAll()
             statusLabel.text = title
             statusLabel.foreground = UIUtil.getLabelForeground()
@@ -482,7 +499,7 @@ class CertificateDetailView {
     }
 
     fun displayError(message: String) {
-        ApplicationManager.getApplication().invokeLater {
+        render(requested.get(), isResult = true) {
             statusLabel.text = "Error loading certificate"
             statusLabel.foreground = UIUtil.getErrorForeground()
             scrollContent.removeAll()

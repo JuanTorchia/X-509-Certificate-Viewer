@@ -76,8 +76,12 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
     @Volatile
     private var disposed = false
 
+    // What the view shows: unsaved document text (its stamp) or the file on disk (NO_DOCUMENT and the file's stamp).
     @Volatile
-    private var loadedStamp = -1L
+    private var loadedDocumentStamp = NO_DOCUMENT
+
+    @Volatile
+    private var loadedFileStamp = -1L
 
     init {
         // createEditor() runs on the EDT. Reading the file and parsing it are
@@ -87,9 +91,17 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
         reload()
     }
 
+    // Reload only when the content changed. Creating the Text tab's document is not a change, and a reload
+    // then would rebuild the view under the user's pointer.
     override fun selectNotify() {
-        val document = FileDocumentManager.getInstance().getCachedDocument(file) ?: return
-        if (document.modificationStamp != loadedStamp) reload()
+        val documentManager = FileDocumentManager.getInstance()
+        val document = documentManager.getCachedDocument(file)
+        val stale = if (document != null && documentManager.isDocumentUnsaved(document)) {
+            document.modificationStamp != loadedDocumentStamp
+        } else {
+            loadedDocumentStamp != NO_DOCUMENT || file.modificationStamp != loadedFileStamp
+        }
+        if (stale) reload()
     }
 
     private fun reload() {
@@ -102,10 +114,12 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
     private fun readContent(): ByteArray = ReadAction.computeBlocking<ByteArray, Exception> {
         val documentManager = FileDocumentManager.getInstance()
         val document = documentManager.getCachedDocument(file)
-        loadedStamp = document?.modificationStamp ?: -1L
         if (document != null && documentManager.isDocumentUnsaved(document)) {
+            loadedDocumentStamp = document.modificationStamp
             document.text.toByteArray(Charsets.UTF_8)
         } else {
+            loadedDocumentStamp = NO_DOCUMENT
+            loadedFileStamp = file.modificationStamp
             file.contentsToByteArray()
         }
     }
@@ -233,5 +247,9 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
     override fun removePropertyChangeListener(listener: PropertyChangeListener) {}
     override fun dispose() {
         disposed = true
+    }
+
+    private companion object {
+        const val NO_DOCUMENT = -1L
     }
 }
