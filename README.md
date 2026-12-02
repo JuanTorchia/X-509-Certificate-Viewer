@@ -96,6 +96,39 @@ Input size limits:
 
 Oversized files are refused before parsing to keep the IDE responsive.
 
+## PEM Bundle Review
+
+A `.pem`, `.crt` or `.cer` file with several PEM blocks, or a certificate and
+private key pair, is reviewed offline. Findings show as highlights in the Text
+tab (and in the Problems tool window) and as a **PEM bundle review** banner in
+the certificate viewer:
+
+| Check | Severity |
+| --- | --- |
+| The private key does not match the leaf certificate (their public keys, SPKI, differ). Servers reject this pair with "key values mismatch". | Error |
+| The private key is encrypted, so it cannot be checked. CertView never asks for key passwords. | Info |
+| The chain is out of order: each certificate must be followed by the one that signed it (leaf → intermediates → root). | Warning |
+| The issuer of the leaf is not in the file and the leaf is not self-signed, so an intermediate is probably missing. | Info |
+
+- **Reorder certificate chain** (Alt+Enter in the Text tab, or **Reorder chain**
+  in the banner) moves the certificate blocks into leaf → intermediates → root
+  order. The PEM blocks are not changed, text above a certificate (such as
+  `openssl s_client -showcerts` headers) moves with it, and private key blocks
+  stay where they are.
+- A file with only certificates is checked against a private key in a sibling
+  `.key` file with the same name (`server.crt` ↔ `server.key`), and a file with
+  only a key against a sibling `.crt`, `.pem` or `.cer`.
+- A leaf plus intermediate without the root (a normal `fullchain.pem`) is not
+  reported: clients get the root from their trust store.
+- RSA, EC, Ed25519 and Ed448 keys are supported in PKCS#8
+  (`PRIVATE KEY`), PKCS#1 (`RSA PRIVATE KEY`) and SEC1 (`EC PRIVATE KEY`)
+  form.
+- Turn the review off in **Settings | Editor | Inspections | CertView | PEM
+  bundle review**; this also hides the banner.
+
+The review never downloads missing certificates, checks revocation or decrypts
+keys, and private key material never appears in its messages.
+
 ## IntelliJ Usage
 
 1. Install the plugin from

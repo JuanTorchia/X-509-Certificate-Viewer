@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.writeText
 
@@ -72,6 +73,52 @@ class MarketplaceSandboxSmokeTest {
                 uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
                 "The certificate viewer must render the fixture without an error state",
             )
+        }
+    }
+
+    @Test
+    fun showsBundleReviewBannerAndReordersChain(@TempDir projectDir: Path) {
+        val pluginPath = System.getProperty("path.to.build.plugin")
+            ?: error("Missing path.to.build.plugin system property")
+        val chain = projectDir.resolve("unordered-chain.pem")
+        Files.copy(Path.of("src/test/resources/bundles/unordered-chain.pem"), chain)
+
+        Starter.newContext(
+            testName = "bundleReviewBanner",
+            testCase = TestCase(
+                IdeProductProvider.IU,
+                projectInfo = LocalProjectInfo(projectDir),
+            ).withVersion("2026.1.3"),
+        ).apply {
+            PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
+        }.runIdeWithDriver().useDriverAndCloseIde {
+            val projectOpenDeadline = System.currentTimeMillis() + 60_000
+            while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
+                Thread.sleep(1_000)
+            }
+            if (getOpenProjects().isEmpty()) {
+                error("Timed out waiting for IntelliJ to open the sandbox test project")
+            }
+
+            withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) {
+                val project = singleProject()
+                val file = findFile("unordered-chain.pem", project) ?: error("Chain fixture was not found in the test project")
+                service(FileEditorManager::class, project).openFile(file, true, true)
+            }
+
+            val uiRobot = ui
+            uiRobot.x { byVisibleText("PEM bundle review") }
+            uiRobot.x { byVisibleText("Reorder chain") }.click()
+
+            val deadline = System.currentTimeMillis() + 30_000
+            while (uiRobot.xx { byVisibleText("PEM bundle review") }.list().isNotEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(500)
+            }
+            assertTrue(
+                uiRobot.xx { byVisibleText("PEM bundle review") }.list().isEmpty(),
+                "Reordering the chain must clear the bundle review banner",
+            )
+            uiRobot.x { byVisibleText("Certificate Analysis") }
         }
     }
 
