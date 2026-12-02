@@ -178,6 +178,27 @@ whole project:
   by the viewer's validity banner), the scan-on-open switch and per-project
   excluded paths (glob patterns such as `build/**` or `**/test-fixtures/**`).
 
+## Tools
+
+**Tools | CertView** has three actions. They work on the file selected in the
+Project view or open in the editor:
+
+- **Convert to PEM**: writes the certificates of a PKCS#12, JKS or JCEKS
+  keystore (asking for its password, or using a remembered one), or of a DER
+  or PKCS#7 file, to `<name>.pem` next to it. Private keys are never exported.
+- **Generate Self-Signed Certificate...**: creates an RSA 2048/3072 or EC
+  P-256/P-384 key and a TLS server certificate with the common name, DNS names
+  (wildcards allowed) and validity you choose. It writes `<name>.p12` (key and
+  certificate, protected by the password you enter) and `<name>.pem`
+  (certificate only) next to the selected file. The private key is never shown
+  and exists only inside the PKCS#12 file. Built with the JDK only.
+- **Compare Certificates...**: with two files selected (or chosen in a file
+  dialog), shows both certificates field by field and highlights what differs,
+  for example what a renewal changed. A chain file is compared by its first
+  certificate.
+
+Tools never overwrite an existing file: they add `-2`, `-3`... to the name.
+
 ## IntelliJ Usage
 
 1. Install the plugin from

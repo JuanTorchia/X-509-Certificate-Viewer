@@ -1,12 +1,11 @@
 package com.architect.certviewer.radar
 
 import com.architect.certviewer.ViewerEditorProvider
-import com.architect.certviewer.X509ParserService
 import com.architect.certviewer.model.CertificateDocument
 import com.architect.certviewer.model.CertificateDocuments
-import com.architect.certviewer.settings.KeystorePasswords
+import com.architect.certviewer.settings.KeystoreOpener
+import com.architect.certviewer.settings.KeystoreResult
 import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
@@ -16,7 +15,6 @@ import com.intellij.psi.search.FilenameIndex
 import com.intellij.psi.search.GlobalSearchScope
 import java.nio.file.FileSystems
 import java.nio.file.Path
-import java.security.cert.X509Certificate
 import java.time.Instant
 
 data class RadarFinding(val issue: RadarIssue, val file: VirtualFile, val path: String)
@@ -72,26 +70,13 @@ class RadarScanner(private val project: Project, private val expiringDays: Int, 
         }
         val keystoreType = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()]
         if (keystoreType != null) {
-            val certificates = openKeystore(file, content, keystoreType)
+            val certificates = (KeystoreOpener.open(file, content, keystoreType, prompt = false) as? KeystoreResult.Opened)?.certificates
                 ?: return listOf(RadarIssue(RadarKind.LOCKED_KEYSTORE, "", "Password protected: open it and tick Remember password to include it in the Radar"))
             return RadarRules.analyze(certificates, null, now, expiringDays)
         }
         val document = CertificateDocuments.parse(content) as? CertificateDocument.Certificates ?: return emptyList()
         val pemText = if (content.firstOrNull() == 0x30.toByte()) null else String(content, Charsets.UTF_8)
         return RadarRules.analyze(document.certificates, pemText, now, expiringDays)
-    }
-
-    private fun openKeystore(file: VirtualFile, content: ByteArray, type: String): List<X509Certificate>? {
-        val parser = service<X509ParserService>()
-        fun open(password: CharArray?) = runCatching { parser.parseKeystore(content, password, type) }.getOrNull()?.takeIf { it.isNotEmpty() }
-        open(null)?.let { return it }
-        open(CharArray(0))?.let { return it }
-        val stored = KeystorePasswords.get(file) ?: return null
-        return try {
-            open(stored)
-        } finally {
-            stored.fill('\u0000')
-        }
     }
 
     private fun relativePath(file: VirtualFile): String =

@@ -106,4 +106,48 @@ object Der {
         }
         return (head + arcs.drop(1)).joinToString(".")
     }
+
+    // Encoding, for the TBS structures the certificate generator signs.
+
+    fun tlv(tag: Int, content: ByteArray): ByteArray = byteArrayOf(tag.toByte()) + encodeLength(content.size) + content
+
+    fun sequence(vararg parts: ByteArray): ByteArray = tlv(SEQUENCE, concat(parts))
+
+    fun integer(value: BigInteger): ByteArray = tlv(INTEGER, value.toByteArray())
+
+    fun bitString(bytes: ByteArray, unusedBits: Int = 0): ByteArray = tlv(BIT_STRING, byteArrayOf(unusedBits.toByte()) + bytes)
+
+    fun octetString(bytes: ByteArray): ByteArray = tlv(OCTET_STRING, bytes)
+
+    fun explicit(number: Int, content: ByteArray): ByteArray = tlv(CONTEXT or 0x20 or number, content)
+
+    fun oid(dotted: String): ByteArray {
+        val arcs = dotted.split('.').map(::BigInteger)
+        val body = java.io.ByteArrayOutputStream()
+        base128(body, arcs[0].multiply(BigInteger.valueOf(40)).add(arcs[1]))
+        arcs.drop(2).forEach { base128(body, it) }
+        return tlv(OID, body.toByteArray())
+    }
+
+    private fun concat(parts: Array<out ByteArray>): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        parts.forEach(out::write)
+        return out.toByteArray()
+    }
+
+    private fun encodeLength(length: Int): ByteArray {
+        if (length < 0x80) return byteArrayOf(length.toByte())
+        val bytes = BigInteger.valueOf(length.toLong()).toByteArray().dropWhile { it == 0.toByte() }.toByteArray()
+        return byteArrayOf((0x80 or bytes.size).toByte()) + bytes
+    }
+
+    private fun base128(out: java.io.ByteArrayOutputStream, value: BigInteger) {
+        val groups = ArrayDeque<Int>()
+        var rest = value
+        do {
+            groups.addFirst(rest.toInt() and 0x7F)
+            rest = rest.shiftRight(7)
+        } while (rest.signum() > 0)
+        groups.forEachIndexed { index, group -> out.write(if (index < groups.size - 1) group or 0x80 else group) }
+    }
 }

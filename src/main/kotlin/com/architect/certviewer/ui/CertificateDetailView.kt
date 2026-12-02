@@ -1,9 +1,9 @@
 package com.architect.certviewer.ui
 
-import com.architect.certviewer.X509ParserService
 import com.architect.certviewer.asn1.Asn1Node
 import com.architect.certviewer.asn1.Asn1Tree
 import com.architect.certviewer.asn1.DerException
+import com.architect.certviewer.model.CertificateFields
 import com.architect.certviewer.model.CertificateRequest
 import com.architect.certviewer.model.PublicKeys
 import com.architect.certviewer.model.Validity
@@ -16,7 +16,6 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
-import com.intellij.openapi.components.service
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.ui.JBColor
 import com.intellij.ui.components.ActionLink
@@ -254,30 +253,7 @@ class CertificateDetailView {
     }
 
     private fun createCertificateCard(cert: X509Certificate, isLeaf: Boolean): JPanel {
-        val parser = service<X509ParserService>()
-        val rows = mutableListOf<Pair<String, String>>()
-        rows += "Subject" to cert.subjectX500Principal.name
-        rows += "Issuer" to cert.issuerX500Principal.name
-        rows += "Serial" to cert.serialNumber.toString(16).uppercase()
-        rows += "Not Before" to Validity.date(cert.notBefore.toInstant())
-        rows += "Not After" to Validity.date(cert.notAfter.toInstant())
-        rows += "Public Key" to PublicKeys.describe(cert.publicKey)
-        rows += "Signature" to cert.sigAlgName
-        rows += "SHA-256" to parser.getFingerprint(cert, "SHA-256")
-        rows += "SHA-1" to parser.getFingerprint(cert, "SHA-1")
-
-        // Common X.509 extensions, shown only when present. Read-only
-        // metadata: no trust, path, or revocation validation is implied.
-        parser.getSubjectAlternativeNames(cert).takeIf { it.isNotEmpty() }
-            ?.let { rows += "Subject Alt Names" to it.joinToString(", ") }
-        parser.getKeyUsageLabels(cert).takeIf { it.isNotEmpty() }
-            ?.let { rows += "Key Usage" to it.joinToString(", ") }
-        parser.getExtendedKeyUsageLabels(cert).takeIf { it.isNotEmpty() }
-            ?.let { rows += "Extended Key Usage" to it.joinToString(", ") }
-        rows += "Basic Constraints" to parser.getBasicConstraintsLabel(cert)
-        parser.getSubjectKeyIdentifierHex(cert)
-            ?.let { rows += "Subject Key ID" to it }
-
+        val rows = CertificateFields.of(cert)
         val status = getStatusInfo(cert)
         return createCard(
             if (isLeaf) "Main Certificate" else "Issuer Certificate",

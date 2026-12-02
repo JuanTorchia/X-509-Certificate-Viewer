@@ -22,6 +22,7 @@
       <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; tick Remember password to keep it in the IDE password safe.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
       <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand.</li>
+      <li>Tools | CertView: convert keystore, DER and PKCS#7 certificates to PEM, generate a self-signed certificate with DNS names (PKCS#12 + PEM), and compare two certificates field by field.</li>
       <li>Review PEM bundles: a private key that does not match its certificate, chains out of order (with a quick fix to reorder them) and missing intermediates.</li>
     </ul>
     <br/>
@@ -41,6 +42,7 @@
       <li>Certificate cards show Not Before/Not After, public key algorithm and size, signature algorithm and the SHA-1 fingerprint, and every card has a Show ASN.1 structure view.</li>
       <li>Keystore password dialog: Remember password (unticked by default) stores it in the IDE password safe; a stale password is dropped, and the viewer offers Forget password.</li>
       <li>Certificate Radar tool window: scans certificate files and keystores in the project (keystores only once their password is remembered) for expired certificates, certificates expiring within the threshold (30 days by default), weak keys (RSA or DSA under 2048 bits, EC under 256), self-signed end-entity certificates and chains in the wrong order. It runs in the background when the project opens, notifies about expired or expiring certificates, and a double-click opens the file. Files over 8 MB are skipped; settings hold the threshold and excluded paths.</li>
+      <li>Tools | CertView menu. Convert to PEM writes the certificates of a keystore, DER or PKCS#7 file to a PEM file next to it (private keys are never exported). Generate Self-Signed Certificate creates an RSA or EC key and a server certificate with the DNS names you list, written as a password-protected PKCS#12 file and a PEM certificate next to the selected file; the private key exists only inside the PKCS#12. Compare Certificates shows two certificates field by field and highlights what differs. Existing files are never overwritten.</li>
       <li>The expiry threshold in Settings | Tools | CertView X.509 also drives the viewer's validity banner.</li>
       <li>An occasional Marketplace rating request: never in the first session, at most twice, with Don't ask again and a switch in Settings | Tools | CertView X.509.</li>
       <li>Still offline: no network requests, and private key bytes are never shown.</li>
@@ -98,6 +100,21 @@
     </extensions>
 
     <actions>
+        <group id="com.architect.certviewer.tools" text="CertView" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="com.architect.certviewer.tools.ConvertToPem"
+                    class="com.architect.certviewer.tools.ConvertToPemAction"
+                    text="Convert to PEM"
+                    description="Write the certificates of the selected keystore or DER/PKCS#7 file to a PEM file next to it (private keys are never exported)"/>
+            <action id="com.architect.certviewer.tools.GenerateSelfSigned"
+                    class="com.architect.certviewer.tools.GenerateSelfSignedAction"
+                    text="Generate Self-Signed Certificate..."
+                    description="Create a self-signed certificate with DNS names as a password-protected PKCS#12 file and a PEM certificate"/>
+            <action id="com.architect.certviewer.tools.Compare"
+                    class="com.architect.certviewer.tools.CompareCertificatesAction"
+                    text="Compare Certificates..."
+                    description="Compare two certificates field by field"/>
+        </group>
         <action id="com.architect.certviewer.SupportAction" 
                 class="com.architect.certviewer.SupportAction" 
                 text="Support CertView X.509..." 
