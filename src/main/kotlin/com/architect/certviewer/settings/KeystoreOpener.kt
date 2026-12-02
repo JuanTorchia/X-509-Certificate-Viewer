@@ -1,0 +1,62 @@
+package com.architect.certviewer.settings
+
+import com.architect.certviewer.X509ParserService
+import com.architect.certviewer.ui.PasswordDialog
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.service
+import com.intellij.openapi.vfs.VirtualFile
+import java.security.cert.X509Certificate
+
+sealed interface KeystoreResult {
+    class Opened(val certificates: List<X509Certificate>, val remembered: Boolean) : KeystoreResult
+    object Cancelled : KeystoreResult
+    object WrongPassword : KeystoreResult
+}
+
+/**
+ * Opens a keystore's certificates: without a password, then with a remembered one, then by asking.
+ * Call off the EDT; the prompt is shown on the EDT. Passwords are zeroed after use.
+ */
+object KeystoreOpener {
+    fun open(file: VirtualFile, content: ByteArray, type: String, prompt: Boolean = true): KeystoreResult {
+        val parser = service<X509ParserService>()
+        fun tryParse(password: CharArray?) = try {
+            parser.parseKeystore(content, password, type).takeIf { it.isNotEmpty() }
+        } catch (e: Exception) {
+            null
+        }
+
+        // Some stores open without a password.
+        (tryParse(null) ?: tryParse(CharArray(0)))?.let { return KeystoreResult.Opened(it, remembered = false) }
+
+        KeystorePasswords.get(file)?.let { stored ->
+            val certs = try {
+                tryParse(stored)
+            } finally {
+                stored.fill('\u0000')
+            }
+            if (certs != null) return KeystoreResult.Opened(certs, remembered = true)
+            // The keystore changed its password: drop the stale entry and ask again.
+            KeystorePasswords.forget(file)
+        }
+        if (!prompt) return KeystoreResult.Cancelled
+
+        var password: CharArray? = null
+        var remember = false
+        ApplicationManager.getApplication().invokeAndWait {
+            val dialog = PasswordDialog(type)
+            if (dialog.showAndGet()) {
+                password = dialog.getPassword()
+                remember = dialog.shouldRemember()
+            }
+        }
+        val entered = password ?: return KeystoreResult.Cancelled
+        return try {
+            val certs = tryParse(entered) ?: return KeystoreResult.WrongPassword
+            if (remember) KeystorePasswords.remember(file, entered)
+            KeystoreResult.Opened(certs, remembered = remember)
+        } finally {
+            entered.fill('\u0000')
+        }
+    }
+}

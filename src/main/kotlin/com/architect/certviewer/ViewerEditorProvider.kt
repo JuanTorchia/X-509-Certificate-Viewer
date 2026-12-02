@@ -5,13 +5,13 @@ import com.architect.certviewer.bundle.PemBundleFiles
 import com.architect.certviewer.model.CertificateDocument
 import com.architect.certviewer.model.CertificateDocuments
 import com.architect.certviewer.rating.RatingPrompt
+import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystorePasswords
+import com.architect.certviewer.settings.KeystoreResult
 import com.architect.certviewer.ui.CertificateDetailView
-import com.architect.certviewer.ui.PasswordDialog
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorPolicy
@@ -164,48 +164,10 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
     }
 
     private fun loadKeystore(content: ByteArray, keystoreType: String) {
-        val parser = service<X509ParserService>()
-        val tryParse = { password: CharArray? ->
-            try {
-                parser.parseKeystore(content, password, keystoreType).takeIf { it.isNotEmpty() }
-            } catch (e: Exception) {
-                null
-            }
-        }
-
-        // Some stores open without a password.
-        tryParse(null)?.let { return showKeystore(it, remembered = false) }
-        tryParse(CharArray(0))?.let { return showKeystore(it, remembered = false) }
-
-        KeystorePasswords.get(file)?.let { stored ->
-            val certs = try {
-                tryParse(stored)
-            } finally {
-                stored.fill('\u0000')
-            }
-            if (certs != null) return showKeystore(certs, remembered = true)
-            // The keystore changed its password: drop the stale entry and ask again.
-            KeystorePasswords.forget(file)
-        }
-
-        if (disposed) return
-        var password: CharArray? = null
-        var remember = false
-        ApplicationManager.getApplication().invokeAndWait {
-            val dialog = PasswordDialog(keystoreType)
-            if (dialog.showAndGet()) {
-                password = dialog.getPassword()
-                remember = dialog.shouldRemember()
-            }
-        }
-        val entered = password ?: return view.displayError("Input cancelled by user")
-        try {
-            val certs = tryParse(entered) ?: return view.displayError("Wrong password or invalid Keystore ($keystoreType) file")
-            if (remember) KeystorePasswords.remember(file, entered)
-            showKeystore(certs, remembered = remember)
-        } finally {
-            // Keep the keystore password out of the heap once it has served its purpose.
-            entered.fill('\u0000')
+        when (val result = KeystoreOpener.open(file, content, keystoreType, prompt = !disposed)) {
+            is KeystoreResult.Opened -> showKeystore(result.certificates, result.remembered)
+            KeystoreResult.Cancelled -> view.displayError("Input cancelled by user")
+            KeystoreResult.WrongPassword -> view.displayError("Wrong password or invalid Keystore ($keystoreType) file")
         }
     }
 
