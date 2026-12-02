@@ -124,9 +124,11 @@ class PublishedMarketplaceSmokeTest {
                     val file = findFile(name, project) ?: error("Missing generated fixture: $name")
                     val manager = service(FileEditorManager::class, project)
                     service(EditorControls::class, project).setSelectedEditor(file, "x509-certificate-viewer")
-                    assertEquals(1, manager.getAllEditors().count { it.getFile().getPath() == file.getPath() }, "One custom editor for $name")
+                    // Candidate builds add a Text tab for PEM; the published 1.0.36 baseline does not.
+                    val expectedEditors = if (source == "candidate" && name.endsWith(".pem")) 2 else 1
+                    assertEquals(expectedEditors, manager.getAllEditors().count { it.getFile().getPath() == file.getPath() }, "Editors for $name")
                     assertEquals(file.getPath(), manager.getCurrentFile().getPath())
-                    assertNull(manager.getSelectedTextEditor(), "No fallback text editor for $name")
+                    assertNull(manager.getSelectedTextEditor(), "Certificate viewer must be selected for $name")
                 }
                 // waitFound resolves the lazy UI query and fails if content never renders.
                 ui.x { byVisibleText("Main Certificate") }.waitFound()
