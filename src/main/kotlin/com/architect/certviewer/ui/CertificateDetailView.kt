@@ -320,6 +320,9 @@ class CertificateDetailView {
         header.add(JBLabel(title).apply { font = font.deriveFont(Font.BOLD, 14f) }, BorderLayout.WEST)
         header.add(badge, BorderLayout.EAST)
         header.border = JBUI.Borders.emptyBottom(15)
+        val treeHolder = JPanel(BorderLayout())
+        treeHolder.isOpaque = false
+        header.add(createAsn1Toggle(der, treeHolder).apply { border = JBUI.Borders.emptyTop(6) }, BorderLayout.SOUTH)
 
         val detailsPanel = JPanel(GridBagLayout())
         detailsPanel.isOpaque = false
@@ -347,7 +350,7 @@ class CertificateDetailView {
         val south = JPanel(VerticalLayout(10))
         south.isOpaque = false
         footer?.let(south::add)
-        south.add(createAsn1Section(der))
+        south.add(treeHolder)
 
         val mainContent = JPanel(BorderLayout(0, 10))
         mainContent.isOpaque = false
@@ -359,25 +362,21 @@ class CertificateDetailView {
         return card
     }
 
-    /** Collapsed by default; the tree is built only when the user opens it. */
-    private fun createAsn1Section(der: ByteArray): JPanel {
-        val section = JPanel(BorderLayout(0, 8))
-        section.isOpaque = false
+    /** Collapsed by default; the tree is built only when the user opens it. The link sits in the card header, the tree below the details. */
+    private fun createAsn1Toggle(der: ByteArray, treeHolder: JPanel): ActionLink {
         val toggle = ActionLink(SHOW_ASN1)
         toggle.addActionListener {
-            val tree = section.components.firstOrNull { it !== toggle }
-            if (tree != null) {
-                section.remove(tree)
+            if (treeHolder.componentCount > 0) {
+                treeHolder.removeAll()
                 toggle.text = SHOW_ASN1
             } else {
-                section.add(createAsn1Tree(der), BorderLayout.CENTER)
+                treeHolder.add(createAsn1Tree(der), BorderLayout.CENTER)
                 toggle.text = HIDE_ASN1
             }
-            section.revalidate()
-            section.repaint()
+            treeHolder.revalidate()
+            treeHolder.repaint()
         }
-        section.add(toggle, BorderLayout.NORTH)
-        return section
+        return toggle
     }
 
     private fun createAsn1Tree(der: ByteArray): JComponent {
