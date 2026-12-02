@@ -160,8 +160,18 @@ class MarketplaceSandboxSmokeTest {
                 uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
                 "The viewer must render the .txt certificate without an error state",
             )
+            // The viewer re-renders once the Text tab's document loads; wait for the settled card.
+            waitUntil(60_000, "the ASN.1 toggle") { uiRobot.xx { byVisibleText("Show ASN.1 structure") }.list().isNotEmpty() }
             uiRobot.x { byVisibleText("Show ASN.1 structure") }.click()
-            uiRobot.x { byVisibleText("Hide ASN.1 structure") }
+            waitUntil(30_000, "the expanded ASN.1 view") { uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() }
+        }
+    }
+
+    private fun waitUntil(timeoutMillis: Long, what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
+        while (!condition()) {
+            if (System.currentTimeMillis() > deadline) error("Timed out waiting for $what")
+            Thread.sleep(1_000)
         }
     }
 
