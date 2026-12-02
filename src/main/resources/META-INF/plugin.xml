@@ -30,13 +30,17 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.1.0</b></p>
     <ul>
       <li>PEM bundle review for .pem, .crt and .cer files with several blocks or a certificate and key pair: a private key that does not match the certificate (error), an encrypted key that cannot be checked (info), a chain out of leaf → intermediates → root order (warning, with a Reorder certificate chain quick fix that keeps the PEM blocks), and a missing intermediate (info). Findings show in the Text tab and as a banner in the certificate viewer.</li>
       <li>PEM, CRT and CER files now open with a Text tab next to the certificate view: they can be edited, and Find in Files searches them. The certificate view re-reads unsaved edits when you switch back to it.</li>
+      <li>Updated build and test dependencies; no new runtime libraries, telemetry or network certificate lookups.</li>
+      <li>Retained IntelliJ 2026.1 as the minimum supported platform.</li>
+    </ul>
+    <p><b>1.0.37</b></p>
+    <ul>
       <li>Fixed PEM chains opening as a single certificate: the DER probe now leaves PEM input to the multi-certificate parser.</li>
       <li>Restored the analysis header and support link above certificate cards.</li>
-      <li>Added real IntelliJ IDEA 2026.2 certificate, chain, PKCS#12, JKS and JCEKS flow verification with generated inputs.</li>
-      <li>Retained IntelliJ 2026.1 as the minimum supported platform.</li>
     </ul>
     ]]></change-notes>
 
