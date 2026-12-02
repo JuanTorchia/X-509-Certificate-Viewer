@@ -1,0 +1,14 @@
+<html>
+<body>
+Reviews PEM files (<code>.pem</code>, <code>.crt</code>, <code>.cer</code>) that hold several blocks or a certificate and private key pair.
+<ul>
+  <li><b>Error</b>: the private key does not match the leaf certificate (their public keys, SPKI, differ). Servers reject this pair with "key values mismatch".</li>
+  <li><b>Info</b>: the private key is encrypted, so it cannot be checked. CertView never asks for key passwords.</li>
+  <li><b>Warning</b>: the chain is out of order. Each certificate must be followed by the one that signed it: leaf, intermediates, root. A quick fix reorders the certificate blocks and keeps the rest of the file in place.</li>
+  <li><b>Info</b>: the issuer of the leaf certificate is not in the file and the leaf is not self-signed, so an intermediate is probably missing.</li>
+</ul>
+A file with only certificates is checked against a private key in a sibling <code>.key</code> file with the same name, and a file with only a key against a sibling <code>.crt</code>, <code>.pem</code> or <code>.cer</code>.
+The review runs offline: it does not download missing intermediates or check revocation.
+Turning this inspection off also hides the review banner in the certificate viewer.
+</body>
+</html>

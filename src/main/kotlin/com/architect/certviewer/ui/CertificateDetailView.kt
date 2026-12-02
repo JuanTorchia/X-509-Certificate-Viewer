@@ -1,6 +1,9 @@
 package com.architect.certviewer.ui
 
 import com.architect.certviewer.X509ParserService
+import com.architect.certviewer.bundle.BundleFinding
+import com.architect.certviewer.bundle.BundleSeverity
+import com.intellij.openapi.util.text.StringUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
@@ -65,7 +68,11 @@ class CertificateDetailView {
         }
     }
 
-    fun displayCertificates(certs: List<X509Certificate>) {
+    fun displayCertificates(
+        certs: List<X509Certificate>,
+        bundleFindings: List<BundleFinding> = emptyList(),
+        onReorderChain: (() -> Unit)? = null,
+    ) {
         ApplicationManager.getApplication().invokeLater {
             scrollContent.removeAll()
             if (certs.isEmpty()) {
@@ -96,6 +103,9 @@ class CertificateDetailView {
             val mainPanel = JPanel(BorderLayout())
             mainPanel.isOpaque = false
             mainPanel.add(headerPanel, BorderLayout.NORTH)
+            if (bundleFindings.isNotEmpty()) {
+                headerPanel.add(createBundleReviewBanner(bundleFindings, onReorderChain), BorderLayout.SOUTH)
+            }
             
             val contentPanel = JPanel(GridBagLayout())
             contentPanel.isOpaque = false
@@ -128,6 +138,46 @@ class CertificateDetailView {
             content.revalidate()
             content.repaint()
         }
+    }
+
+    private fun createBundleReviewBanner(findings: List<BundleFinding>, onReorderChain: (() -> Unit)?): JPanel {
+        val banner = RoundedPanel(12)
+        banner.background = if (JBColor.isBright()) Color(255, 248, 230) else Color(58, 52, 38)
+        banner.border = JBUI.Borders.empty(12, 16)
+
+        val rows = JPanel(GridBagLayout())
+        rows.isOpaque = false
+        val gbc = GridBagConstraints().apply {
+            gridx = 0
+            gridy = 0
+            weightx = 1.0
+            fill = GridBagConstraints.HORIZONTAL
+            anchor = GridBagConstraints.WEST
+            insets = JBUI.insetsBottom(6)
+        }
+        rows.add(JBLabel("PEM bundle review").apply { font = font.deriveFont(Font.BOLD) }, gbc)
+        findings.forEach { finding ->
+            gbc.gridy++
+            val icon = when (finding.severity) {
+                BundleSeverity.ERROR -> AllIcons.General.Error
+                BundleSeverity.WARNING -> AllIcons.General.Warning
+                BundleSeverity.INFO -> AllIcons.General.Information
+            }
+            rows.add(JBLabel("<html>${StringUtil.escapeXmlEntities(finding.message)}</html>", icon, SwingConstants.LEADING).apply {
+                setAllowAutoWrapping(true)
+            }, gbc)
+        }
+        if (onReorderChain != null) {
+            gbc.gridy++
+            rows.add(ActionLink("Reorder chain") { onReorderChain() }, gbc)
+        }
+        banner.add(rows, BorderLayout.CENTER)
+
+        val wrapper = JPanel(BorderLayout())
+        wrapper.isOpaque = false
+        wrapper.border = JBUI.Borders.emptyBottom(15)
+        wrapper.add(banner, BorderLayout.CENTER)
+        return wrapper
     }
 
     private fun createCertificateCard(cert: X509Certificate, isLeaf: Boolean): JPanel {

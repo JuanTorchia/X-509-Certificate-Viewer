@@ -37,3 +37,6 @@ Thumbs.db
 .directory
 *.swp
 *.bak
+
+# Public certificate fixtures (no private keys; tests generate keys at runtime)
+!src/test/resources/bundles/*.pem

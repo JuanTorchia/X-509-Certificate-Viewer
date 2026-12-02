@@ -56,6 +56,8 @@ dependencies {
     add("integrationTestImplementation", "org.jsoup:jsoup:1.24.1")
 
     testImplementation("junit:junit:4.13.2")
+    // Generates keys and certificates at test time so no private key is committed.
+    testImplementation("org.bouncycastle:bcpkix-jdk18on:1.87")
     add("integrationTestImplementation", "org.junit.jupiter:junit-jupiter:6.1.3")
     add("integrationTestImplementation", "org.jetbrains.kotlin:kotlin-stdlib:2.4.20")
     add("integrationTestImplementation", "org.kodein.di:kodein-di-jvm:7.33.0")

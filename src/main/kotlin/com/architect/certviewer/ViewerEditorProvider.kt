@@ -1,6 +1,10 @@
 package com.architect.certviewer
 
+import com.architect.certviewer.bundle.BundleReview
+import com.architect.certviewer.bundle.PemBundleFiles
 import com.architect.certviewer.ui.CertificateDetailView
+import com.intellij.openapi.command.WriteCommandAction
+import com.intellij.psi.PsiManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorPolicy
 import com.intellij.openapi.fileEditor.FileEditorProvider
@@ -26,7 +30,7 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
     }
 
     override fun createEditor(project: Project, file: VirtualFile): FileEditor {
-        return CertificateFileEditor(file)
+        return CertificateFileEditor(project, file)
     }
 
     override fun getEditorTypeId(): String = "x509-certificate-viewer"
@@ -35,7 +39,7 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
     override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.PLACE_BEFORE_DEFAULT_EDITOR
 }
 
-class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(), FileEditor {
+class CertificateFileEditor(private val project: Project, private val file: VirtualFile) : UserDataHolderBase(), FileEditor {
     private val view = CertificateDetailView()
 
     @Volatile
@@ -155,9 +159,11 @@ class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(
                 if (derCert != null) {
                     view.displayCertificate(derCert)
                 } else {
-                    val certs = parser.parseCertificates(String(content, Charsets.UTF_8))
+                    val text = String(content, Charsets.UTF_8)
+                    val certs = parser.parseCertificates(text)
                     if (certs.isNotEmpty()) {
-                        view.displayCertificates(certs)
+                        val review = reviewBundle(text)
+                        view.displayCertificates(certs, review?.findings.orEmpty(), review?.reorderedText?.let { ::reorderChain })
                     } else {
                         view.displayError("Unsupported file format or invalid certificate")
                     }
@@ -168,6 +174,18 @@ class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(
                 view.displayError("Error loading certificate: ${e.message}")
             }
         }
+    }
+
+    private fun reviewBundle(text: String) = ReadAction.computeBlocking<BundleReview?, Exception> {
+        val psiFile = PsiManager.getInstance(project).findFile(file)
+        if (psiFile == null || !PemBundleFiles.isEnabled(project, psiFile)) null else PemBundleFiles.review(file, text)
+    }
+
+    private fun reorderChain() {
+        val document = FileDocumentManager.getInstance().getDocument(file) ?: return
+        WriteCommandAction.runWriteCommandAction(project, "Reorder Certificate Chain", null, { PemBundleFiles.reorder(document) })
+        view.displayLoading()
+        ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
     }
 
     override fun getComponent(): JComponent = view.content

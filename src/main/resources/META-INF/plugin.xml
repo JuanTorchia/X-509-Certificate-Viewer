@@ -19,6 +19,7 @@
       <li>Open PEM, DER, CRT, and CER certificate files in a dedicated viewer.</li>
       <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
+      <li>Review PEM bundles: a private key that does not match its certificate, chains out of order (with a quick fix to reorder them) and missing intermediates.</li>
     </ul>
     <br/>
     This is an inspection tool. It does not replace certificate path validation,
@@ -30,6 +31,7 @@
 
     <change-notes><![CDATA[
     <ul>
+      <li>PEM bundle review for .pem, .crt and .cer files with several blocks or a certificate and key pair: a private key that does not match the certificate (error), an encrypted key that cannot be checked (info), a chain out of leaf → intermediates → root order (warning, with a Reorder certificate chain quick fix that keeps the PEM blocks), and a missing intermediate (info). Findings show in the Text tab and as a banner in the certificate viewer.</li>
       <li>PEM, CRT and CER files now open with a Text tab next to the certificate view: they can be edited, and Find in Files searches them. The certificate view re-reads unsaved edits when you switch back to it.</li>
       <li>Fixed PEM chains opening as a single certificate: the DER probe now leaves PEM input to the multi-certificate parser.</li>
       <li>Restored the analysis header and support link above certificate cards.</li>
@@ -52,6 +54,14 @@
                   implementationClass="com.architect.certviewer.PemFileType"
                   fieldName="INSTANCE"
                   extensions="pem;crt;cer"/>
+
+        <localInspection language="TEXT"
+                         shortName="PemBundleReview"
+                         displayName="PEM bundle review"
+                         groupName="CertView"
+                         enabledByDefault="true"
+                         level="WARNING"
+                         implementationClass="com.architect.certviewer.bundle.PemBundleInspection"/>
     </extensions>
 
     <actions>
