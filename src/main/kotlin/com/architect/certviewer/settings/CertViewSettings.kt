@@ -6,9 +6,28 @@ import com.intellij.openapi.components.SimplePersistentStateComponent
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
+import com.intellij.openapi.project.Project
+import com.architect.certviewer.model.Validity
 
 class CertViewSettingsState : BaseState() {
     var ratingPromptEnabled by property(true)
+
+    /** "Expiring soon" threshold for the validity banner and the Certificate Radar. */
+    var expiringDays by property(Validity.DEFAULT_EXPIRING_DAYS)
+    var radarScanOnOpen by property(true)
+}
+
+class RadarProjectSettingsState : BaseState() {
+    /** Glob patterns, relative to the project directory, that the Certificate Radar skips. */
+    var exclusions by list<String>()
+}
+
+@Service(Service.Level.PROJECT)
+@State(name = "CertViewRadar", storages = [Storage("certview.xml")])
+class RadarProjectSettings : SimplePersistentStateComponent<RadarProjectSettingsState>(RadarProjectSettingsState()) {
+    companion object {
+        fun getInstance(project: Project): RadarProjectSettings = project.service()
+    }
 }
 
 @Service(Service.Level.APP)

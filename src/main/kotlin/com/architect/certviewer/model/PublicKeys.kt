@@ -1,5 +1,6 @@
 package com.architect.certviewer.model
 
+import com.architect.certviewer.asn1.Der
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.interfaces.DSAPublicKey
@@ -18,8 +19,21 @@ object PublicKeys {
         is RSAPublicKey -> key.modulus.bitLength()
         is ECPublicKey -> key.params.order.bitLength()
         is DSAPublicKey -> key.params?.p?.bitLength()
-        else -> null
+        else -> if (key.algorithm == "EC") legacyCurveBits(key.encoded) else null
     }
+
+    // Curves the JDK no longer implements (P-192, P-224) still parse, just not as ECPublicKey.
+    private fun legacyCurveBits(spki: ByteArray?): Int? = runCatching {
+        val algorithm = Der.parse(spki!!).children().first().children()
+        LEGACY_CURVE_BITS[algorithm[1].oid()]
+    }.getOrNull()
+
+    private val LEGACY_CURVE_BITS = mapOf(
+        "1.2.840.10045.3.1.1" to 192,
+        "1.3.132.0.31" to 192,
+        "1.3.132.0.32" to 224,
+        "1.3.132.0.33" to 224,
+    )
 
     fun describe(key: PublicKey): String = when (key) {
         is EdECPublicKey -> key.params.name
