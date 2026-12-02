@@ -35,6 +35,7 @@
 
     <change-notes><![CDATA[
     <p><b>1.2.0</b></p>
+    <p>Everything below is free: the viewer, the Certificate Radar and the tools. No paid tier and no trial.</p>
     <ul>
       <li>New formats: PKCS#7 certificate bundles (.p7b, .p7c, PEM or DER), PKCS#10 signing requests (.csr, .req: subject, key, SANs and a signature check) and CRLs (.crl: issuer, update dates and revoked serials).</li>
       <li>Opened by content: a certificate, request or CRL saved as .txt, .key or a file without extension opens in the viewer, next to its Text tab. Private keys and ordinary text are left to the text editor.</li>
@@ -45,7 +46,9 @@
       <li>Tools | CertView menu. Convert to PEM writes the certificates of a keystore, DER or PKCS#7 file to a PEM file next to it (private keys are never exported). Generate Self-Signed Certificate creates an RSA or EC key and a server certificate with the DNS names you list, written as a password-protected PKCS#12 file and a PEM certificate next to the selected file; the private key exists only inside the PKCS#12. Compare Certificates shows two certificates field by field and highlights what differs. Existing files are never overwritten.</li>
       <li>The expiry threshold in Settings | Tools | CertView X.509 also drives the viewer's validity banner.</li>
       <li>An occasional Marketplace rating request: never in the first session, at most twice, with Don't ask again and a switch in Settings | Tools | CertView X.509.</li>
-      <li>Still offline: no network requests, and private key bytes are never shown.</li>
+      <li>Fixed the certificate viewer occasionally staying on "Loading certificate..." or redrawing under the pointer after the Text tab opened.</li>
+      <li>Still offline: no network requests, no new runtime libraries, and private key bytes are never shown or exported.</li>
+      <li>IntelliJ 2026.1 remains the minimum supported platform; Plugin Verifier checks 2026.1.4 and 2026.2.2.</li>
     </ul>
     <p><b>1.1.0</b></p>
     <ul>

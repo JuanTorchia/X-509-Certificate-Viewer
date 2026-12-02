@@ -15,11 +15,21 @@ workflows, digital identity integrations, signing systems, and secure backend
 development where developers often need to inspect certificate material without
 leaving the IDE.
 
-Supported inputs include PEM, DER, CRT, CER, PKCS#12, JKS, and JCEKS files.
+Supported inputs include PEM, DER, CRT, CER, P7B/P7C (PKCS#7), CSR (PKCS#10),
+CRL, PKCS#12, JKS, and JCEKS files. A certificate saved as .txt or .key is
+recognised from its content.
 
 The plugin can open supported files from the Project view, show certificate
-metadata such as subject, issuer, serial number, and validity dates, and prompt
-for keystore passwords when required.
+metadata such as subject, issuer, serial number, validity dates, key and
+signature algorithms, fingerprints and the ASN.1 structure, with a validity
+banner on every file. It prompts for keystore passwords when required and can
+remember them in the IDE password safe on request.
+
+The Certificate Radar tool window scans the whole project for expired and
+expiring certificates, weak keys, self-signed certificates and chains in the
+wrong order, and Tools | CertView converts certificates to PEM, generates
+self-signed certificates and compares two certificates field by field.
+Everything is free.
 
 This is an inspection tool. It does not replace certificate path validation,
 revocation checks, WebPKI policy validation, FIPS review, or organizational PKI
@@ -37,7 +47,8 @@ policy decisions.
 ## What Is Specific About This Plugin
 
 - Focused on local X.509 certificate and Java keystore inspection.
-- Uses IDE file associations for PEM, DER, CRT, CER, PKCS#12, JKS, and JCEKS.
+- Uses IDE file associations for PEM, DER, CRT, CER, CERT, P7B, P7C, CSR, CRL,
+  PKCS#12, JKS, and JCEKS, and recognises certificates in .txt and .key files.
 - Avoids terminal dump workflows when a developer only needs quick metadata
   inspection.
 - Explicitly scoped as an inspection aid, not a certificate trust or revocation
@@ -45,12 +56,18 @@ policy decisions.
 
 ## Marketplace Feature Bullets
 
-- Open PEM, DER, CRT, and CER certificate files from the Project view.
+- Open PEM, DER, CRT, CER, P7B, CSR and CRL files from the Project view, with
+  a validity banner and an ASN.1 view.
+- Certificate Radar: project-wide scan for expired, expiring, weak, self-signed
+  and misordered certificates, on project open and on demand.
+- Tools: convert to PEM, generate a self-signed certificate (PKCS#12 + PEM),
+  compare two certificates.
 - Inspect PKCS#12, JKS, and JCEKS keystores used by Java services and
   integrations.
 - Review subject, issuer, serial number, validity dates, and common certificate
   fields in a native IntelliJ editor tab.
-- Prompt for keystore passwords when protected stores require them.
+- Prompt for keystore passwords when protected stores require them, and
+  remember them in the IDE password safe only when asked.
 - Keep local certificate inspection inside the IDE without terminal glue or
   temporary certificate dumps.
 
