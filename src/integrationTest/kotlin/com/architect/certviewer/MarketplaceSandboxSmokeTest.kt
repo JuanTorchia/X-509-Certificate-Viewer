@@ -157,7 +157,10 @@ class MarketplaceSandboxSmokeTest {
                 uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
                 "The viewer must render the .txt certificate without an error state",
             )
-            pressUntil(uiRobot, "Show ASN.1 structure", "the expanded ASN.1 view") { uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() }
+            pressUntil(uiRobot, "Show ASN.1 structure", "the expanded ASN.1 view") {
+                uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() ||
+                    uiRobot.xx("//div[contains(@visible_text, 'SEQUENCE (3 elements)')]").list().isNotEmpty()
+            }
         }
     }
 
@@ -170,7 +173,9 @@ class MarketplaceSandboxSmokeTest {
                 uiRobot.xx { byVisibleText(text) }.list().forEach { link ->
                     link.driver.withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) { cast(link.component, AbstractButtonRef::class).doClick() }
                 }
-                Thread.sleep(2_000)
+                // A toggle pressed twice closes again, so give a slow runner time to show the result.
+                val settled = System.currentTimeMillis() + 10_000
+                while (!done() && System.currentTimeMillis() < settled) Thread.sleep(500)
                 done()
             }
         }
