@@ -3,6 +3,7 @@ package com.architect.certviewer.bundle
 import com.architect.certviewer.PemFileType
 import com.architect.certviewer.X509ParserService
 import com.intellij.codeInsight.daemon.HighlightDisplayKey
+import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo
 import com.intellij.codeInspection.InspectionManager
 import com.intellij.codeInspection.LocalInspectionTool
 import com.intellij.codeInspection.LocalQuickFix
@@ -83,5 +84,12 @@ class ReorderChainFix : LocalQuickFix {
         val file = descriptor.psiElement.containingFile
         val document = PsiDocumentManager.getInstance(project).getDocument(file) ?: return
         PemBundleFiles.reorder(document)
+    }
+
+    // Plain-text copies have no document to edit, so show the reordered text as a diff.
+    override fun generatePreview(project: Project, previewDescriptor: ProblemDescriptor): IntentionPreviewInfo {
+        val text = previewDescriptor.psiElement.containingFile.text
+        val reordered = PemBundleReview.review(text).reorderedText ?: return IntentionPreviewInfo.EMPTY
+        return IntentionPreviewInfo.CustomDiff(PemFileType, text, reordered)
     }
 }

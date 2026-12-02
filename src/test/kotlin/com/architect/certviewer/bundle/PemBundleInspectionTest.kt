@@ -19,7 +19,7 @@ class PemBundleInspectionTest : BasePlatformTestCase() {
         assertEquals(HighlightSeverity.WARNING, warning.severity)
         assertTrue(warning.description, warning.description.startsWith("Certificate chain is out of order"))
 
-        myFixture.launchAction(myFixture.findSingleIntention("Reorder certificate chain"))
+        myFixture.checkPreviewAndLaunchAction(myFixture.findSingleIntention("Reorder certificate chain"))
 
         assertEquals(BundleKeyFixtures.leaf + BundleKeyFixtures.intermediate, myFixture.editor.document.text)
         assertEmpty(bundleHighlights())
