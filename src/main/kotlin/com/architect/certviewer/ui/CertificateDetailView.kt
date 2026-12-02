@@ -9,6 +9,7 @@ import com.architect.certviewer.model.PublicKeys
 import com.architect.certviewer.model.Validity
 import com.architect.certviewer.model.ValidityLevel
 import com.architect.certviewer.model.ValiditySummary
+import com.architect.certviewer.settings.CertViewSettings
 import com.architect.certviewer.bundle.BundleFinding
 import com.architect.certviewer.bundle.BundleSeverity
 import com.intellij.openapi.util.text.StringUtil
@@ -108,7 +109,7 @@ class CertificateDetailView {
         onForgetPassword: (() -> Unit)? = null,
     ) {
         val banners = mutableListOf<() -> JComponent>()
-        Validity.summarize(certs)?.let { summary -> banners += { createValidityBanner(summary) } }
+        Validity.summarize(certs, expiringDays = CertViewSettings.getInstance().state.expiringDays)?.let { summary -> banners += { createValidityBanner(summary) } }
         if (bundleFindings.isNotEmpty()) banners += { createBundleReviewBanner(bundleFindings, onReorderChain) }
         if (onForgetPassword != null) {
             banners += {

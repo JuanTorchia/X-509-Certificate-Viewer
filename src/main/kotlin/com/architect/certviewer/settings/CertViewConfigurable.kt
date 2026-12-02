@@ -1,14 +1,45 @@
 package com.architect.certviewer.settings
 
 import com.intellij.openapi.options.BoundConfigurable
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
+import com.intellij.ui.dsl.builder.Align
+import com.intellij.ui.dsl.builder.bindIntText
 import com.intellij.ui.dsl.builder.bindSelected
+import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
+import com.intellij.ui.dsl.builder.rows
 
-class CertViewConfigurable : BoundConfigurable("CertView X.509") {
+class CertViewConfigurable(private val project: Project) : BoundConfigurable("CertView X.509") {
     override fun createPanel(): DialogPanel {
         val state = CertViewSettings.getInstance().state
+        val radar = RadarProjectSettings.getInstance(project).state
         return panel {
+            group("Expiry") {
+                row("Warn about certificates expiring within:") {
+                    intTextField(1..3650).bindIntText(state::expiringDays)
+                    label("days")
+                }.comment("Used by the validity banner in the viewer and by the Certificate Radar.")
+            }
+            group("Certificate Radar") {
+                row {
+                    checkBox("Scan the project when it opens and notify about expired or expiring certificates")
+                        .bindSelected(state::radarScanOnOpen)
+                }
+                row {
+                    label("Excluded paths for this project (glob patterns relative to the project directory, one per line):")
+                }
+                row {
+                    textArea()
+                        .rows(4)
+                        .align(Align.FILL)
+                        .bindText(
+                            { radar.exclusions.joinToString("\n") },
+                            { text -> radar.exclusions = text.lines().map(String::trim).filter(String::isNotEmpty).toMutableList() },
+                        )
+                        .comment("For example <code>build/**</code> or <code>**/test-fixtures/**</code>.")
+                }
+            }
             group("Feedback") {
                 row {
                     checkBox("Occasionally ask for a JetBrains Marketplace rating (at most twice)")

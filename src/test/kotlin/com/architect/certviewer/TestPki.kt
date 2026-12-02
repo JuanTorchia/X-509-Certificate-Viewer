@@ -2,6 +2,7 @@ package com.architect.certviewer
 
 import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
+import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.CRLReason
 import org.bouncycastle.asn1.x509.Extension
 import org.bouncycastle.asn1.x509.ExtensionsGenerator
@@ -10,6 +11,8 @@ import org.bouncycastle.asn1.x509.GeneralNames
 import org.bouncycastle.cert.jcajce.JcaX509CRLConverter
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.X509v2CRLBuilder
+import org.bouncycastle.jce.ECNamedCurveTable
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.bouncycastle.pkcs.jcajce.JcaPKCS10CertificationRequestBuilder
@@ -33,6 +36,10 @@ object TestPki {
 
     fun ec(curve: String = "secp256r1"): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec(curve)) }.generateKeyPair()
 
+    /** For curves the JDK no longer implements, such as secp224r1. */
+    fun bouncyCastleEc(curve: String): KeyPair =
+        KeyPairGenerator.getInstance("EC", BouncyCastleProvider()).apply { initialize(ECNamedCurveTable.getParameterSpec(curve)) }.generateKeyPair()
+
     fun certificate(
         cn: String,
         notBefore: Instant = Instant.now().minus(Duration.ofDays(1)),
@@ -41,6 +48,7 @@ object TestPki {
         issuerCn: String = cn,
         issuerKey: KeyPair = key,
         serial: Long = 1,
+        ca: Boolean = false,
     ): X509Certificate {
         val holder = JcaX509v3CertificateBuilder(
             X500Name("CN=$issuerCn"),
@@ -49,7 +57,7 @@ object TestPki {
             Date.from(notAfter),
             X500Name("CN=$cn"),
             key.public,
-        ).build(signer(issuerKey))
+        ).apply { if (ca) addExtension(Extension.basicConstraints, true, BasicConstraints(true)) }.build(signer(issuerKey))
         return JcaX509CertificateConverter().getCertificate(holder)
     }
 
@@ -77,5 +85,5 @@ object TestPki {
     fun pem(type: String, der: ByteArray): String =
         "-----BEGIN $type-----\n" + Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(der) + "\n-----END $type-----\n"
 
-    private fun signer(key: KeyPair) = JcaContentSignerBuilder(if (key.private.algorithm == "EC") "SHA256withECDSA" else "SHA256withRSA").build(key.private)
+    private fun signer(key: KeyPair) = JcaContentSignerBuilder(if (key.private.algorithm in setOf("EC", "ECDSA")) "SHA256withECDSA" else "SHA256withRSA").build(key.private)
 }

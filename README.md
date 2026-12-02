@@ -152,6 +152,32 @@ the certificate viewer:
 The review never downloads missing certificates, checks revocation or decrypts
 keys, and private key material never appears in its messages.
 
+## Certificate Radar
+
+The **Certificate Radar** tool window lists certificate problems across the
+whole project:
+
+| Finding | Severity |
+| --- | --- |
+| Expired certificate | Error |
+| Certificate expiring within the threshold (30 days by default) | Warning |
+| Weak key: RSA or DSA under 2048 bits, EC under 256 bits | Warning |
+| PEM chain out of leaf → intermediates → root order (same check as the bundle review) | Warning |
+| Self-signed end-entity certificate (root CAs are not reported) | Info |
+| Password-protected keystore that was not scanned | Info |
+
+- It scans the certificate and keystore extensions listed above in project
+  content (excluded folders and libraries are skipped), in the background, when
+  the project opens, and shows a notification when something has expired or is
+  about to. **Rescan** in the tool window runs it again.
+- A keystore is read only when it opens without a password or its password was
+  remembered with **Remember password** in the viewer.
+- Double-click a finding (or press Enter) to open the file.
+- Files larger than 8 MB are skipped, and a scan stops after 2,000 files.
+- **Settings | Tools | CertView X.509** holds the expiry threshold (also used
+  by the viewer's validity banner), the scan-on-open switch and per-project
+  excluded paths (glob patterns such as `build/**` or `**/test-fixtures/**`).
+
 ## IntelliJ Usage
 
 1. Install the plugin from

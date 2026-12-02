@@ -20,7 +20,17 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.BasicConstraints
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import java.math.BigInteger
 import java.nio.file.Files
+import java.security.KeyPairGenerator
+import java.util.Base64
+import java.util.Date
+import kotlin.io.path.createDirectories
 import java.nio.file.Path
 import kotlin.io.path.writeText
 
@@ -181,12 +191,52 @@ class MarketplaceSandboxSmokeTest {
         }
     }
 
+    @Test
+    fun certificateRadarReportsAnExpiredCertificateOnProjectOpen(@TempDir projectDir: Path) {
+        val pluginPath = System.getProperty("path.to.build.plugin")
+            ?: error("Missing path.to.build.plugin system property")
+        projectDir.resolve("certs").createDirectories().resolve("expired.pem").writeText(expiredCertificatePem())
+
+        Starter.newContext(
+            testName = "certificateRadar",
+            testCase = TestCase(
+                IdeProductProvider.IU,
+                projectInfo = LocalProjectInfo(projectDir),
+            ).withVersion("2026.1.3"),
+        ).apply {
+            PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
+        }.runIdeWithDriver().useDriverAndCloseIde {
+            val uiRobot = ui
+            waitUntil(120_000, "the Certificate Radar notification") { uiRobot.xx { byVisibleText("Show findings") }.list().isNotEmpty() }
+            uiRobot.x { byVisibleText("Show findings") }.click()
+            waitUntil(30_000, "the Radar findings") {
+                uiRobot.xx("//div[contains(@visible_text, '1 finding in 1 certificate files')]").list().isNotEmpty()
+            }
+        }
+    }
+
     private fun waitUntil(timeoutMillis: Long, what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!condition()) {
             if (System.currentTimeMillis() > deadline) error("Timed out waiting for $what")
             Thread.sleep(1_000)
         }
+    }
+
+    private fun expiredCertificatePem(): String {
+        val key = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val now = System.currentTimeMillis()
+        val day = 24L * 60 * 60 * 1000
+        val holder = JcaX509v3CertificateBuilder(
+            X500Name("CN=CertView Root"),
+            BigInteger.ONE,
+            Date(now - 400 * day),
+            Date(now - 5 * day),
+            X500Name("CN=expired.example.test"),
+            key.public,
+        ).addExtension(Extension.basicConstraints, true, BasicConstraints(true))
+            .build(JcaContentSignerBuilder("SHA256withRSA").build(key.private))
+        return "-----BEGIN CERTIFICATE-----\n" + Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(holder.encoded) + "\n-----END CERTIFICATE-----\n"
     }
 
     private companion object {
