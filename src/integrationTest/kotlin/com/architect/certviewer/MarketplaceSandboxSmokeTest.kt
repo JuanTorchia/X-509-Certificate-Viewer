@@ -122,6 +122,49 @@ class MarketplaceSandboxSmokeTest {
         }
     }
 
+    @Test
+    fun opensCertificateSavedAsTxtWithAsn1View(@TempDir projectDir: Path) {
+        val pluginPath = System.getProperty("path.to.build.plugin")
+            ?: error("Missing path.to.build.plugin system property")
+        projectDir.resolve("exported-certificate.txt").writeText("Exported from the portal:\n$DEMO_CERTIFICATE_PEM\n")
+
+        Starter.newContext(
+            testName = "certificateByContent",
+            testCase = TestCase(
+                IdeProductProvider.IU,
+                projectInfo = LocalProjectInfo(projectDir),
+            ).withVersion("2026.1.3"),
+        ).apply {
+            PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
+        }.runIdeWithDriver().useDriverAndCloseIde {
+            val projectOpenDeadline = System.currentTimeMillis() + 60_000
+            while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
+                Thread.sleep(1_000)
+            }
+            if (getOpenProjects().isEmpty()) {
+                error("Timed out waiting for IntelliJ to open the sandbox test project")
+            }
+
+            withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) {
+                val project = singleProject()
+                val file = findFile("exported-certificate.txt", project) ?: error("Fixture was not found in the test project")
+                val openedEditors = service(FileEditorManager::class, project).openFile(file, true, true)
+                assertEquals(2, openedEditors.size, "A certificate saved as .txt should open in the viewer plus its Text tab")
+            }
+
+            val uiRobot = ui
+            uiRobot.x { byVisibleText("Certificate Analysis") }
+            uiRobot.x { byVisibleText("Not After") }
+            uiRobot.x { byVisibleText("Public Key") }
+            assertTrue(
+                uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
+                "The viewer must render the .txt certificate without an error state",
+            )
+            uiRobot.x { byVisibleText("Show ASN.1 structure") }.click()
+            uiRobot.x { byVisibleText("Hide ASN.1 structure") }
+        }
+    }
+
     private companion object {
         private val DEMO_CERTIFICATE_PEM = """
             -----BEGIN CERTIFICATE-----

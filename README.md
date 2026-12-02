@@ -77,21 +77,44 @@ Current IntelliJ file associations:
 | Extension | Format |
 | --- | --- |
 | `.pem` | PEM certificate |
-| `.crt`, `.cer` | PEM or DER certificate |
+| `.crt`, `.cer`, `.cert` | PEM or DER certificate |
 | `.der` | DER certificate |
+| `.p7b`, `.p7c` | PKCS#7 certificate bundle (PEM or DER) |
+| `.csr`, `.req` | PKCS#10 certificate signing request |
+| `.crl` | Certificate revocation list (PEM or DER) |
 | `.p12`, `.pfx` | PKCS#12 keystore |
 | `.jks`, `.jceks` | Java keystore |
 
-`.pem`, `.crt` and `.cer` files are text files: they open in the certificate
-viewer with a **Text** tab next to it, so you can edit them and Find in Files
-searches their content. The viewer re-reads unsaved edits when you switch back
-to it. DER and keystore files open in the viewer only.
+`.pem`, `.crt`, `.cer`, `.cert`, `.csr` and `.req` files are text files: they
+open in the certificate viewer with a **Text** tab next to it, so you can edit
+them and Find in Files searches their content. The viewer re-reads unsaved
+edits when you switch back to it. DER, PKCS#7, CRL and keystore files open in
+the viewer only.
+
+**Opened by content.** A `.txt` or `.key` file, or a file without extension,
+whose bytes hold a PEM certificate, PKCS#7 bundle, signing request or CRL (or a
+DER one) opens in the viewer too, next to its Text tab. A private key or plain
+text stays in the text editor.
+
+Every file shows a **validity banner** at the top: expired, not yet valid,
+expiring within 30 days, or valid with the earliest expiry date. Each
+certificate card lists subject, issuer, serial, Not Before/Not After, public
+key algorithm and size, signature algorithm, SHA-256 and SHA-1 fingerprints and
+the common extensions, and **Show ASN.1 structure** opens the full DER tree.
+Signing requests show their subject, key, SANs and whether the signature
+verifies; CRLs show issuer, update dates and the revoked serials.
+
+Keystore passwords: tick **Remember password** in the password dialog to keep
+it in the IDE password safe (Settings | Appearance & Behavior | System Settings
+| Passwords decides where that is). Nothing is stored unless you tick it. A
+remembered password that no longer opens the keystore is dropped, and the
+viewer offers **Forget password**.
 
 Input size limits:
 
 | Input type | Maximum size |
 | --- | --- |
-| PEM, DER, CRT, CER certificate files | 1 MiB |
+| PEM, DER, CRT, CER, P7B, CSR and CRL files | 1 MiB |
 | PKCS#12, JKS, JCEKS keystores | 10 MiB |
 
 Oversized files are refused before parsing to keep the IDE responsive.
@@ -137,6 +160,13 @@ keys, and private key material never appears in its messages.
 3. The custom certificate viewer opens instead of the default editor.
 4. Password-protected keystores prompt for a password in the IDE.
 5. Certificate metadata and validity information are shown in the viewer.
+
+## Privacy And Rating Prompt
+
+CertView makes no network requests and never shows or exports private key
+bytes. After several days of use (never in the first session) it may ask once
+or twice for a JetBrains Marketplace rating; choose **Don't ask again** or turn
+it off in **Settings | Tools | CertView X.509**.
 
 ## Project Status
 

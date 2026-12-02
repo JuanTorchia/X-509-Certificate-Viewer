@@ -2,41 +2,72 @@ package com.architect.certviewer
 
 import com.architect.certviewer.bundle.BundleReview
 import com.architect.certviewer.bundle.PemBundleFiles
+import com.architect.certviewer.model.CertificateDocument
+import com.architect.certviewer.model.CertificateDocuments
+import com.architect.certviewer.rating.RatingPrompt
+import com.architect.certviewer.settings.KeystorePasswords
 import com.architect.certviewer.ui.CertificateDetailView
+import com.architect.certviewer.ui.PasswordDialog
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
-import com.intellij.psi.PsiManager
+import com.intellij.openapi.components.service
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorPolicy
 import com.intellij.openapi.fileEditor.FileEditorProvider
+import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.fileTypes.PlainTextFileType
+import com.intellij.openapi.fileTypes.UnknownFileType
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.util.UserDataHolderBase
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.PsiManager
+import java.beans.PropertyChangeListener
 import java.security.cert.X509Certificate
 import javax.swing.JComponent
-import com.intellij.openapi.util.Key
-import com.intellij.openapi.fileEditor.FileEditorState
-import java.beans.PropertyChangeListener
-
-import com.intellij.openapi.components.service
-import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
-import com.intellij.openapi.fileEditor.FileDocumentManager
 
 class ViewerEditorProvider : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile): Boolean {
-        val ext = file.extension?.lowercase() ?: ""
-        return ext in listOf("pem", "crt", "cer", "der", "p12", "pfx", "jks", "jceks")
+        if (file.isDirectory) return false
+        val extension = file.extension?.lowercase() ?: ""
+        if (extension in VIEWER_EXTENSIONS) return true
+        val sniffed = extension in SNIFFED_EXTENSIONS ||
+            (extension.isEmpty() && (file.fileType is PlainTextFileType || file.fileType is UnknownFileType))
+        return sniffed && file.length <= X509ParserService.MAX_CERTIFICATE_BYTES && hasCertificateContent(file)
     }
 
     override fun createEditor(project: Project, file: VirtualFile): FileEditor {
         return CertificateFileEditor(project, file)
     }
 
-    override fun getEditorTypeId(): String = "x509-certificate-viewer"
+    override fun getEditorTypeId(): String = EDITOR_TYPE_ID
 
     // Text formats keep the default text editor as a second tab; binary formats have none.
     override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.PLACE_BEFORE_DEFAULT_EDITOR
+
+    companion object {
+        const val EDITOR_TYPE_ID = "x509-certificate-viewer"
+
+        val KEYSTORE_TYPES = mapOf("p12" to "PKCS12", "pfx" to "PKCS12", "jks" to "JKS", "jceks" to "JCEKS")
+        val VIEWER_EXTENSIONS = PemFileType.EXTENSIONS + setOf("der", "p7b", "p7c", "crl") + KEYSTORE_TYPES.keys
+
+        /** Files that open in the viewer only when their bytes hold a certificate, request or CRL; also plain files without extension. */
+        private val SNIFFED_EXTENSIONS = setOf("txt", "key")
+        private const val SNIFF_BYTES = 64 * 1024
+
+        private fun hasCertificateContent(file: VirtualFile): Boolean = try {
+            val head = file.inputStream.use { it.readNBytes(SNIFF_BYTES) }
+            if (head.firstOrNull() == 0x30.toByte()) {
+                file.length <= SNIFF_BYTES && CertificateDocuments.parse(head) != null
+            } else {
+                CertificateDocuments.hasRecognisedPemBlock(String(head, Charsets.UTF_8))
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 }
 
 class CertificateFileEditor(private val project: Project, private val file: VirtualFile) : UserDataHolderBase(), FileEditor {
@@ -53,16 +84,17 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
         // slow operations (keystores are allowed up to 10 MiB and the password
         // prompt is modal), so do that on a pooled thread and let the view fill
         // in when the result is ready.
-        view.displayLoading()
-        ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
+        reload()
     }
 
     override fun selectNotify() {
         val document = FileDocumentManager.getInstance().getCachedDocument(file) ?: return
-        if (document.modificationStamp != loadedStamp) {
-            view.displayLoading()
-            ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
-        }
+        if (document.modificationStamp != loadedStamp) reload()
+    }
+
+    private fun reload() {
+        view.displayLoading()
+        ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
     }
 
     // Unsaved edits from the Text tab live only in the document. Otherwise read the raw
@@ -80,22 +112,10 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
 
     private fun loadCertificate() {
         if (disposed) return
-        val parser = service<X509ParserService>()
-        val extension = file.extension?.lowercase() ?: ""
+        val keystoreType = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()]
 
         try {
-            val keystoreType = when (extension) {
-                "p12", "pfx" -> "PKCS12"
-                "jks" -> "JKS"
-                "jceks" -> "JCEKS"
-                else -> null
-            }
-
-            val maxBytes = if (keystoreType != null) {
-                X509ParserService.MAX_KEYSTORE_BYTES
-            } else {
-                X509ParserService.MAX_CERTIFICATE_BYTES
-            }
+            val maxBytes = if (keystoreType != null) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.MAX_CERTIFICATE_BYTES
             if (file.length > maxBytes) {
                 view.displayError(
                     "File is too large for Certificate Viewer. Maximum supported size is ${X509ParserService.formatBytes(maxBytes.toLong())}.",
@@ -104,76 +124,91 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
             }
 
             val content = readContent()
-
-            if (keystoreType != null) {
-                var certs: List<X509Certificate> = emptyList()
-                val tryParse = { pwd: CharArray? ->
-                    try {
-                        parser.parseKeystore(content, pwd, keystoreType)
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
-
-                // Initial try (some stores allow empty/null)
-                val initialCerts = tryParse(null) ?: tryParse("".toCharArray())
-                
-                if (initialCerts != null && initialCerts.isNotEmpty()) {
-                    certs = initialCerts
-                } else if (!disposed) {
-                    // Password likely required
-                    val app = ApplicationManager.getApplication()
-                    val showDialogAndParse = {
-                        val dialog = com.architect.certviewer.ui.PasswordDialog(keystoreType)
-                        if (dialog.showAndGet()) {
-                            val password = dialog.getPassword()
-                            val ksCerts = try {
-                                tryParse(password)
-                            } finally {
-                                // Keep the keystore password out of the heap
-                                // once it has served its purpose.
-                                password.fill('\u0000')
-                            }
-                            if (ksCerts != null && ksCerts.isNotEmpty()) {
-                                certs = ksCerts
-                            } else {
-                                view.displayError("Wrong password or invalid Keystore ($keystoreType) file")
-                            }
-                        } else {
-                            view.displayError("Input cancelled by user")
-                        }
-                    }
-
-                    if (app.isDispatchThread) {
-                        showDialogAndParse()
-                    } else {
-                        app.invokeAndWait(showDialogAndParse)
-                    }
-                }
-                
-                if (certs.isNotEmpty()) {
-                    view.displayCertificates(certs)
-                }
-            } else {
-                val derCert = parser.parseDer(content)
-                if (derCert != null) {
-                    view.displayCertificate(derCert)
-                } else {
-                    val text = String(content, Charsets.UTF_8)
-                    val certs = parser.parseCertificates(text)
-                    if (certs.isNotEmpty()) {
-                        val review = reviewBundle(text)
-                        view.displayCertificates(certs, review?.findings.orEmpty(), review?.reorderedText?.let { ::reorderChain })
-                    } else {
-                        view.displayError("Unsupported file format or invalid certificate")
-                    }
-                }
-            }
+            if (keystoreType != null) loadKeystore(content, keystoreType) else loadDocument(content)
         } catch (e: Exception) {
             if (!disposed) {
                 view.displayError("Error loading certificate: ${e.message}")
             }
         }
+    }
+
+    private fun loadDocument(content: ByteArray) {
+        when (val document = CertificateDocuments.parse(content)) {
+            is CertificateDocument.Certificates -> {
+                // Bundle review works on PEM text; DER content has no blocks to review.
+                val review = if (content.firstOrNull() == 0x30.toByte()) null else reviewBundle(String(content, Charsets.UTF_8))
+                view.displayCertificates(document.certificates, review?.findings.orEmpty(), review?.reorderedText?.let { ::reorderChain })
+            }
+            is CertificateDocument.Requests -> view.displayRequests(document.requests)
+            is CertificateDocument.RevocationLists -> view.displayRevocationLists(document.crls)
+            null -> {
+                view.displayError("Unsupported file format or invalid certificate")
+                return
+            }
+        }
+        onSuccessfulView()
+    }
+
+    private fun loadKeystore(content: ByteArray, keystoreType: String) {
+        val parser = service<X509ParserService>()
+        val tryParse = { password: CharArray? ->
+            try {
+                parser.parseKeystore(content, password, keystoreType).takeIf { it.isNotEmpty() }
+            } catch (e: Exception) {
+                null
+            }
+        }
+
+        // Some stores open without a password.
+        tryParse(null)?.let { return showKeystore(it, remembered = false) }
+        tryParse(CharArray(0))?.let { return showKeystore(it, remembered = false) }
+
+        KeystorePasswords.get(file)?.let { stored ->
+            val certs = try {
+                tryParse(stored)
+            } finally {
+                stored.fill('\u0000')
+            }
+            if (certs != null) return showKeystore(certs, remembered = true)
+            // The keystore changed its password: drop the stale entry and ask again.
+            KeystorePasswords.forget(file)
+        }
+
+        if (disposed) return
+        var password: CharArray? = null
+        var remember = false
+        ApplicationManager.getApplication().invokeAndWait {
+            val dialog = PasswordDialog(keystoreType)
+            if (dialog.showAndGet()) {
+                password = dialog.getPassword()
+                remember = dialog.shouldRemember()
+            }
+        }
+        val entered = password ?: return view.displayError("Input cancelled by user")
+        try {
+            val certs = tryParse(entered) ?: return view.displayError("Wrong password or invalid Keystore ($keystoreType) file")
+            if (remember) KeystorePasswords.remember(file, entered)
+            showKeystore(certs, remembered = remember)
+        } finally {
+            // Keep the keystore password out of the heap once it has served its purpose.
+            entered.fill('\u0000')
+        }
+    }
+
+    private fun showKeystore(certs: List<X509Certificate>, remembered: Boolean) {
+        view.displayCertificates(certs, onForgetPassword = if (remembered) ::forgetPassword else null)
+        onSuccessfulView()
+    }
+
+    private fun forgetPassword() {
+        ApplicationManager.getApplication().executeOnPooledThread {
+            KeystorePasswords.forget(file)
+            loadCertificate()
+        }
+    }
+
+    private fun onSuccessfulView() {
+        if (!disposed) RatingPrompt.getInstance().onSuccessfulView(project)
     }
 
     private fun reviewBundle(text: String) = ReadAction.computeBlocking<BundleReview?, Exception> {
@@ -184,8 +219,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
     private fun reorderChain() {
         val document = FileDocumentManager.getInstance().getDocument(file) ?: return
         WriteCommandAction.runWriteCommandAction(project, "Reorder Certificate Chain", null, { PemBundleFiles.reorder(document) })
-        view.displayLoading()
-        ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
+        reload()
     }
 
     override fun getComponent(): JComponent = view.content
