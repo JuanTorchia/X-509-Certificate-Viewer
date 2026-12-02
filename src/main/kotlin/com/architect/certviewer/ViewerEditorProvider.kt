@@ -16,6 +16,8 @@ import java.beans.PropertyChangeListener
 
 import com.intellij.openapi.components.service
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
 
 class ViewerEditorProvider : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile): Boolean {
@@ -29,7 +31,8 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
 
     override fun getEditorTypeId(): String = "x509-certificate-viewer"
 
-    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.HIDE_DEFAULT_EDITOR
+    // Text formats keep the default text editor as a second tab; binary formats have none.
+    override fun getPolicy(): FileEditorPolicy = FileEditorPolicy.PLACE_BEFORE_DEFAULT_EDITOR
 }
 
 class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(), FileEditor {
@@ -38,6 +41,9 @@ class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(
     @Volatile
     private var disposed = false
 
+    @Volatile
+    private var loadedStamp = -1L
+
     init {
         // createEditor() runs on the EDT. Reading the file and parsing it are
         // slow operations (keystores are allowed up to 10 MiB and the password
@@ -45,6 +51,27 @@ class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(
         // in when the result is ready.
         view.displayLoading()
         ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
+    }
+
+    override fun selectNotify() {
+        val document = FileDocumentManager.getInstance().getCachedDocument(file) ?: return
+        if (document.modificationStamp != loadedStamp) {
+            view.displayLoading()
+            ApplicationManager.getApplication().executeOnPooledThread { loadCertificate() }
+        }
+    }
+
+    // Unsaved edits from the Text tab live only in the document. Otherwise read the raw
+    // bytes: a DER .crt/.cer would not survive a round trip through document text.
+    private fun readContent(): ByteArray = ReadAction.computeBlocking<ByteArray, Exception> {
+        val documentManager = FileDocumentManager.getInstance()
+        val document = documentManager.getCachedDocument(file)
+        loadedStamp = document?.modificationStamp ?: -1L
+        if (document != null && documentManager.isDocumentUnsaved(document)) {
+            document.text.toByteArray(Charsets.UTF_8)
+        } else {
+            file.contentsToByteArray()
+        }
     }
 
     private fun loadCertificate() {
@@ -72,7 +99,7 @@ class CertificateFileEditor(private val file: VirtualFile) : UserDataHolderBase(
                 return
             }
 
-            val content = file.contentsToByteArray()
+            val content = readContent()
 
             if (keystoreType != null) {
                 var certs: List<X509Certificate> = emptyList()

@@ -24,7 +24,7 @@ import kotlin.io.path.writeText
 class MarketplaceSandboxSmokeTest {
 
     @Test
-    fun opensPemFixtureWithCertificateViewerInsteadOfTextEditor(@TempDir projectDir: Path) {
+    fun opensPemFixtureWithCertificateViewerFirstAndTextTab(@TempDir projectDir: Path) {
         val pluginPath = System.getProperty("path.to.build.plugin")
             ?: error("Missing path.to.build.plugin system property")
         projectDir.resolve("demo-certificate.pem").writeText(DEMO_CERTIFICATE_PEM)
@@ -55,9 +55,9 @@ class MarketplaceSandboxSmokeTest {
                 val openedEditors = editorManager.openFile(certificateFile, true, true)
 
                 assertEquals(certificateFile.getPath(), editorManager.getCurrentFile().getPath())
-                assertEquals(1, openedEditors.size, "Certificate files should open in a single custom editor")
-                assertEquals(certificateFile.getPath(), openedEditors.single().getFile().getPath())
-                assertNull(editorManager.getSelectedTextEditor(), "Certificate files must not open in the default text editor")
+                assertEquals(2, openedEditors.size, "PEM files should open in the certificate viewer plus a Text tab")
+                assertTrue(openedEditors.all { it.getFile().getPath() == certificateFile.getPath() })
+                assertNull(editorManager.getSelectedTextEditor(), "The certificate viewer, not the Text tab, must be selected first")
             }
 
             val uiRobot = ui

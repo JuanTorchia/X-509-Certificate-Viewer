@@ -30,6 +30,7 @@
 
     <change-notes><![CDATA[
     <ul>
+      <li>PEM, CRT and CER files now open with a Text tab next to the certificate view: they can be edited, and Find in Files searches them. The certificate view re-reads unsaved edits when you switch back to it.</li>
       <li>Fixed PEM chains opening as a single certificate: the DER probe now leaves PEM input to the multi-certificate parser.</li>
       <li>Restored the analysis header and support link above certificate cards.</li>
       <li>Added real IntelliJ IDEA 2026.2 certificate, chain, PKCS#12, JKS and JCEKS flow verification with generated inputs.</li>
@@ -45,7 +46,12 @@
         
         <fileType name="Certificate File" 
                   implementationClass="com.architect.certviewer.CertificateFileType" 
-                  extensions="pem;crt;cer;der;p12;pfx;jks;jceks"/>
+                  extensions="der;p12;pfx;jks;jceks"/>
+
+        <fileType name="PEM Certificate"
+                  implementationClass="com.architect.certviewer.PemFileType"
+                  fieldName="INSTANCE"
+                  extensions="pem;crt;cer"/>
     </extensions>
 
     <actions>
