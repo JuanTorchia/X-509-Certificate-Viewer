@@ -108,9 +108,34 @@ artifacts and should not be committed.
 | `certificate-viewer.png` | `demo-certificate.pem` in the custom editor. |
 | `pkcs12-keystore-viewer.png` | `demo-keystore.p12` after entering the demo password. |
 | `certview-demo.gif` | Certificate, password prompt, keystore. README only. |
+| `viewer-validity-banner.png` | Chain with an expiring leaf: validity banner and certificate card. |
+| `text-tab-bundle-inspection.png` | Text tab of a misordered `fullchain.pem` with the bundle inspection and its quick fix. |
+| `bundle-review-reorder-chain.png` | Viewer of the same bundle: PEM bundle review banner with *Reorder chain*. |
+| `asn1-structure.png` | *Show ASN.1 structure* expanded on a leaf certificate. |
+| `certificate-radar.png` | Certificate Radar findings; the expired DER file opened by double click. |
+| `compare-certificates.png` | Tools > CertView > Compare Certificates on a certificate and its renewal. |
+| `certview-1.2-tour.gif` | 15 s tour (1600x1000, under 1 MB): Radar scan, double click, Convert to PEM, Generate Self-Signed, Compare. |
 
-Upload the two PNGs to the JetBrains Marketplace listing (Marketplace
-screenshots are managed in the vendor web UI, not from `plugin.xml`).
+The 1.2 set uses a throwaway workspace at `/tmp/demo` (project name `demo`)
+with a demo root and issuing CA, an expiring leaf chain and its renewal, an
+expired DER certificate, a misordered `fullchain.pem`, an RSA 1024 certificate
+and a password-protected PKCS#12. The Proofreading inspections are turned off
+in the sandbox so base64 lines are not underlined. The Compare dialog has no
+title bar under Xvfb (no window manager), so its real title was drawn on the
+PNG. PNGs are saved with `convert -strip` (only `IHDR`, `IDAT`, `IEND` chunks)
+and the GIF keeps only image, graphic-control and loop blocks.
+
+On a Wayland desktop the sandbox IDE ignores `DISPLAY` and opens on the live
+session. Launch it with the Wayland socket hidden so it falls back to X11 on
+Xvfb:
+
+```bash
+env -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$(mktemp -d)" XDG_SESSION_TYPE=x11 \
+    CERTVIEW_DEMO_DIR=/tmp/demo scripts/capture-marketplace-screenshots.sh
+```
+
+Upload the PNGs and `certview-1.2-tour.gif` to the JetBrains Marketplace
+listing (Marketplace screenshots are managed in the vendor web UI, not from `plugin.xml`).
 
 ## Output
 
