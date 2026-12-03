@@ -29,11 +29,17 @@
     This is an inspection tool. It does not replace certificate path validation,
     revocation checks, WebPKI policy validation, or organizational PKI review.
     <br/><br/>
-    Guides and product page: <a href="https://gmmhub.net/products/certview-jetbrains">gmmhub.net</a>.
-    Also available for <a href="https://gmmhub.net/products/certview-vscode">VS Code</a>.
+    Guides and product page: <a href="https://gmmhub.net/products/certview-jetbrains?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-product">gmmhub.net</a>.
+    Also available for <a href="https://gmmhub.net/products/certview-vscode?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-product">VS Code</a>.
+    <br/><br/>
+    Need help with this in your team's workflow? See how to <a href="https://gmmhub.net/work-with-gmm?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-work">work with GMM</a>.
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.2.1</b></p>
+    <ul>
+      <li>Listing description only: links to gmmhub.net now carry campaign parameters, and one line points to how to work with GMM. No change to the plugin's behavior, permissions or network use.</li>
+    </ul>
     <p><b>1.2.0</b></p>
     <p>Everything below is free: the viewer, the Certificate Radar and the tools. No paid tier and no trial.</p>
     <ul>
