@@ -9,8 +9,10 @@ import java.security.KeyPair
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.util.concurrent.CopyOnWriteArrayList
-import javax.net.ssl.ExtendedSSLSession
 import javax.net.ssl.SNIHostName
+import javax.net.ssl.SNIMatcher
+import javax.net.ssl.SNIServerName
+import javax.net.ssl.StandardConstants
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLServerSocket
@@ -23,7 +25,7 @@ import kotlin.concurrent.thread
 /** A TLS server on 127.0.0.1 that presents [chain] and records the SNI each client sent. */
 class TlsServerFixture(key: KeyPair, chain: List<X509Certificate>) : AutoCloseable {
     private val server: SSLServerSocket
-    val requestedServerNames: MutableList<String?> = CopyOnWriteArrayList()
+    val requestedServerNames: MutableList<String> = CopyOnWriteArrayList()
     val port: Int get() = server.localPort
 
     init {
@@ -39,6 +41,15 @@ class TlsServerFixture(key: KeyPair, chain: List<X509Certificate>) : AutoCloseab
         }
         val context = SSLContext.getInstance("TLS").apply { init(arrayOf(keyManager), null, null) }
         server = context.serverSocketFactory.createServerSocket(0, 10, InetAddress.getLoopbackAddress()) as SSLServerSocket
+        // The client aborts every handshake once it has the chain, so record the SNI while reading the ClientHello.
+        server.sslParameters = server.sslParameters.apply {
+            sniMatchers = listOf(object : SNIMatcher(StandardConstants.SNI_HOST_NAME) {
+                override fun matches(serverName: SNIServerName): Boolean {
+                    requestedServerNames += (serverName as? SNIHostName)?.asciiName ?: SNIHostName(serverName.encoded).asciiName
+                    return true
+                }
+            })
+        }
         thread(isDaemon = true, name = "tls-fixture") {
             while (!server.isClosed) {
                 val socket = runCatching { server.accept() as SSLSocket }.getOrNull() ?: break
@@ -46,8 +57,6 @@ class TlsServerFixture(key: KeyPair, chain: List<X509Certificate>) : AutoCloseab
                     socket.use {
                         it.soTimeout = 5_000
                         it.startHandshake()
-                        val names = (it.session as ExtendedSSLSession).requestedServerNames
-                        requestedServerNames += names.filterIsInstance<SNIHostName>().firstOrNull()?.asciiName
                     }
                 }
             }

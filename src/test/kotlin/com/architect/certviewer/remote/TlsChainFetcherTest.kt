@@ -40,9 +40,10 @@ class TlsChainFetcherTest {
             assertEquals("localhost", chain.serverName)
             assertEquals("test root", chain.trust.trustedBy)
             assertEquals("DNS:localhost", chain.hostname.matchedEntry)
-            assertTrue(chain.protocol.startsWith("TLS"))
+            assertTrue(chain.protocol, chain.protocol.startsWith("TLSv1."))
+            assertTrue(chain.cipherSuite, chain.cipherSuite.startsWith("TLS_"))
             assertNull(chain.proxy)
-            assertEquals(listOf<String?>("localhost"), server.requestedServerNames)
+            assertEquals(listOf("localhost"), server.requestedServerNames)
         }
     }
 
@@ -57,7 +58,7 @@ class TlsChainFetcherTest {
             // No SNI for an IP address; the IP SAN matches.
             assertNull(chain.serverName)
             assertEquals("IP:127.0.0.1", chain.hostname.matchedEntry)
-            assertEquals(listOf<String?>(null), server.requestedServerNames)
+            assertTrue(server.requestedServerNames.isEmpty())
         }
     }
 
@@ -70,7 +71,7 @@ class TlsChainFetcherTest {
             val other = TlsChainFetcher.fetch(local(server.port), "other.invalid", emptyList())
             assertFalse(other.hostname.matches)
             assertEquals(listOf("DNS:localhost", "DNS:*.example.test", "IP:127.0.0.1"), other.hostname.entries)
-            assertEquals(listOf<String?>("api.example.test", "other.invalid"), server.requestedServerNames)
+            assertEquals(listOf("api.example.test", "other.invalid"), server.requestedServerNames)
         }
     }
 

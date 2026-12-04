@@ -45,9 +45,10 @@ data class FetchedChain(
 class FetchException(message: String) : IOException(message)
 
 /**
- * Connects to a TLS server only to read the certificate chain it presents. The handshake accepts any chain so that
- * expired, self-signed or mismatched certificates can still be inspected; trust and hostname are evaluated afterwards
- * and reported, never enforced. No application data is sent.
+ * Connects to a TLS server only to read the certificate chain it presents. The client's trust manager records the
+ * chain and then rejects it, so the handshake always stops right there: expired, self-signed or mismatched chains can
+ * still be inspected, no connection is ever completed with an unverified peer, and no application data is sent.
+ * Trust and hostname are evaluated separately and reported, never enforced.
  */
 object TlsChainFetcher {
     const val DEFAULT_TIMEOUT_MS = 10_000
@@ -73,28 +74,31 @@ object TlsChainFetcher {
                 socket.sslParameters = socket.sslParameters.apply {
                     serverNames = if (sni != null && !HostTarget.isIpLiteral(sni)) listOf(SNIHostName(sni)) else emptyList()
                 }
-                socket.startHandshake()
-                val session = socket.session
-                val certificates = session.peerCertificates.filterIsInstance<X509Certificate>()
-                if (certificates.isEmpty()) throw FetchException("${target.display} completed the TLS handshake without sending a certificate.")
-                return FetchedChain(
-                    target = target,
-                    serverName = sni,
-                    certificates = certificates,
-                    protocol = session.protocol,
-                    cipherSuite = session.cipherSuite,
-                    trust = evaluateTrust(certificates, capture.authType ?: "UNKNOWN", trustSources),
-                    hostname = HostnameMatch.check(certificates.first(), sni ?: target.host),
-                    proxy = proxy.takeIf { it.type() != Proxy.Type.DIRECT }?.let { "${it.type().name} proxy ${it.address()}" },
-                )
+                try {
+                    socket.startHandshake()
+                } catch (e: SSLHandshakeException) {
+                    if (capture.captured == null) throw e
+                }
             }
-        } catch (e: FetchException) {
-            throw e
         } catch (e: IOException) {
             throw FetchException(describe(e, target, proxy, timeoutMs))
         } finally {
             raw.close()
         }
+
+        val captured = capture.captured ?: throw FetchException("${target.display} finished the TLS handshake without sending a certificate.")
+        val certificates = captured.chain
+        if (certificates.isEmpty()) throw FetchException("${target.display} sent an empty certificate chain.")
+        return FetchedChain(
+            target = target,
+            serverName = sni,
+            certificates = certificates,
+            protocol = captured.protocol,
+            cipherSuite = captured.cipherSuite,
+            trust = evaluateTrust(certificates, captured.authType, trustSources),
+            hostname = HostnameMatch.check(certificates.first(), sni ?: target.host),
+            proxy = proxy.takeIf { it.type() != Proxy.Type.DIRECT }?.let { "${it.type().name} proxy ${it.address()}" },
+        )
     }
 
     fun evaluateTrust(chain: List<X509Certificate>, authType: String, sources: List<TrustSource>): TrustVerdict {
@@ -130,21 +134,25 @@ object TlsChainFetcher {
         return cause.message ?: cause.javaClass.simpleName
     }
 
+    private class Captured(val chain: List<X509Certificate>, val authType: String, val protocol: String, val cipherSuite: String)
+
     /**
-     * Accepts every chain and remembers the key exchange type for the later trust check. Extending
-     * [X509ExtendedTrustManager] keeps the JDK from wrapping it with its own hostname and algorithm checks.
+     * Records the server chain with the negotiated protocol and cipher suite, then rejects it to end the handshake.
+     * Extending [X509ExtendedTrustManager] keeps the JDK from adding its own hostname and algorithm checks first.
      */
     private class CapturingTrustManager : X509ExtendedTrustManager() {
         @Volatile
-        var authType: String? = null
+        var captured: Captured? = null
 
-        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
-            this.authType = authType
+        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String, socket: Socket?) {
+            val session = (socket as? SSLSocket)?.handshakeSession
+            captured = Captured(chain.toList(), authType, session?.protocol ?: "TLS", session?.cipherSuite ?: "unknown cipher suite")
+            throw CertificateException("Chain captured for inspection; the connection is not used")
         }
 
-        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String, socket: Socket?) = checkServerTrusted(chain, authType)
+        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) = checkServerTrusted(chain, authType, null as Socket?)
 
-        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String, engine: SSLEngine?) = checkServerTrusted(chain, authType)
+        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String, engine: SSLEngine?) = checkServerTrusted(chain, authType, null as Socket?)
 
         override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = throw CertificateException("Client authentication is not supported")
 

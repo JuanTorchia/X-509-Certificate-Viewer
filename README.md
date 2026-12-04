@@ -204,9 +204,10 @@ selected in the Project view or open in the editor:
   store or the JDK trust store, and whether the hostname matches the leaf's
   Subject Alternative Names; the validity banner and the PEM bundle review
   (chain order, missing intermediate) apply as for any PEM file. **Save as
-  PEM** writes the chain to a file. The handshake accepts any chain so broken
-  ones can be inspected, nothing is added to a trust store, the IDE proxy
-  settings are honoured, and no application data is sent. The fetch times out
+  PEM** writes the chain to a file. CertView records the chain and then ends
+  the handshake, so broken chains can be inspected without completing a
+  connection; nothing is added to a trust store, the IDE proxy settings are
+  honoured, and no application data is sent. The fetch times out
   after 10 seconds.
 
 Tools never overwrite an existing file: they add `-2`, `-3`... to the name.
