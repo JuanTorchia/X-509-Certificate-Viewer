@@ -12,6 +12,9 @@ import com.architect.certviewer.model.ValiditySummary
 import com.architect.certviewer.settings.CertViewSettings
 import com.architect.certviewer.bundle.BundleFinding
 import com.architect.certviewer.bundle.BundleSeverity
+import com.architect.certviewer.remote.FetchedChain
+import com.architect.certviewer.remote.FetchedChainReport
+import com.architect.certviewer.remote.ReportStatus
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
@@ -38,6 +41,7 @@ import java.security.cert.X509CRL
 import java.security.cert.X509Certificate
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
+import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.tree.DefaultMutableTreeNode
@@ -106,8 +110,11 @@ class CertificateDetailView {
         bundleFindings: List<BundleFinding> = emptyList(),
         onReorderChain: (() -> Unit)? = null,
         onForgetPassword: (() -> Unit)? = null,
+        connection: FetchedChain? = null,
+        onSavePem: (() -> Unit)? = null,
     ) {
         val banners = mutableListOf<() -> JComponent>()
+        if (connection != null) banners += { createConnectionBanner(connection, onSavePem) }
         Validity.summarize(certs, expiringDays = CertViewSettings.getInstance().state.expiringDays)?.let { summary -> banners += { createValidityBanner(summary) } }
         if (bundleFindings.isNotEmpty()) banners += { createBundleReviewBanner(bundleFindings, onReorderChain) }
         if (onForgetPassword != null) {
@@ -220,6 +227,36 @@ class CertificateDetailView {
         wrapper.border = JBUI.Borders.emptyBottom(15)
         wrapper.add(banner, BorderLayout.CENTER)
         return wrapper
+    }
+
+    private fun createConnectionBanner(chain: FetchedChain, onSavePem: (() -> Unit)?): JPanel {
+        val rows = JPanel(GridBagLayout())
+        rows.isOpaque = false
+        val gbc = GridBagConstraints().apply {
+            gridx = 0
+            gridy = 0
+            weightx = 1.0
+            fill = GridBagConstraints.HORIZONTAL
+            anchor = GridBagConstraints.WEST
+            insets = JBUI.insetsBottom(6)
+        }
+        fun row(text: String, icon: Icon) {
+            rows.add(JBLabel("<html>${StringUtil.escapeXmlEntities(text)}</html>", icon, SwingConstants.LEADING).apply { setAllowAutoWrapping(true) }, gbc)
+            gbc.gridy++
+        }
+        rows.add(JBLabel("Fetched from ${chain.target.display}").apply { font = font.deriveFont(Font.BOLD) }, gbc)
+        gbc.gridy++
+        FetchedChainReport.lines(chain).forEach { line ->
+            row(line.text, when (line.status) {
+                ReportStatus.OK -> AllIcons.General.InspectionsOK
+                ReportStatus.PROBLEM -> AllIcons.General.Error
+                ReportStatus.INFO -> AllIcons.General.Information
+            })
+        }
+        if (onSavePem != null) rows.add(ActionLink("Save as PEM...") { onSavePem() }, gbc)
+        val trusted = chain.trust.trusted && chain.hostname.matches
+        val background = if (trusted) JBColor(Color(240, 244, 250), Color(45, 50, 58)) else JBColor(Color(255, 235, 235), Color(70, 40, 40))
+        return bannerOf(background, rows)
     }
 
     private fun createBundleReviewBanner(findings: List<BundleFinding>, onReorderChain: (() -> Unit)?): JPanel {

@@ -28,7 +28,8 @@ remember them in the IDE password safe on request.
 The Certificate Radar tool window scans the whole project for expired and
 expiring certificates, weak keys, self-signed certificates and chains in the
 wrong order, and Tools | CertView converts certificates to PEM, generates
-self-signed certificates and compares two certificates field by field.
+self-signed certificates, compares two certificates field by field and fetches
+the certificate chain a TLS server sends, with trust store and hostname checks.
 Everything is free.
 
 This is an inspection tool. It does not replace certificate path validation,
@@ -62,6 +63,8 @@ policy decisions.
   and misordered certificates, on project open and on demand.
 - Tools: convert to PEM, generate a self-signed certificate (PKCS#12 + PEM),
   compare two certificates.
+- Fetch the certificate chain a TLS server sends (host[:port], optional SNI),
+  with trust store and hostname checks, and save it as PEM.
 - Inspect PKCS#12, JKS, and JCEKS keystores used by Java services and
   integrations.
 - Review subject, issuer, serial number, validity dates, and common certificate

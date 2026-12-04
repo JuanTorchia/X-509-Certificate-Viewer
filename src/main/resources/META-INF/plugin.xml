@@ -24,8 +24,12 @@
       <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand.</li>
       <li>Tools | CertView: convert keystore, DER and PKCS#7 certificates to PEM, generate a self-signed certificate with DNS names (PKCS#12 + PEM), and compare two certificates field by field.</li>
       <li>Review PEM bundles: a private key that does not match its certificate, chains out of order (with a quick fix to reorder them) and missing intermediates.</li>
+      <li>Tools | CertView | Fetch Certificate Chain from Host: enter host[:port] and an optional SNI to open the chain a TLS server sends, in server order, with whether it validates against the IDE and JDK trust stores, whether the hostname matches its Subject Alternative Names, expiry, the PEM bundle review, and Save as PEM.</li>
     </ul>
     <br/>
+    Files are inspected offline. The only network connection is the TLS handshake you start with Fetch Certificate Chain from Host,
+    which honours the IDE proxy settings and sends no application data.
+    <br/><br/>
     This is an inspection tool. It does not replace certificate path validation,
     revocation checks, WebPKI policy validation, or organizational PKI review.
     <br/><br/>
@@ -36,6 +40,14 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.3.0</b></p>
+    <ul>
+      <li>Tools | CertView | Fetch Certificate Chain from Host... (also on the Certificate Radar toolbar): enter host[:port] (port 443 by default; a pasted https:// URL works too) and an optional server name (SNI). CertView performs a TLS handshake and opens the chain the server sent, in the order received, in the certificate viewer as a read-only file.</li>
+      <li>A connection banner reports the protocol and cipher suite, whether the chain validates against the IDE trust store (system certificates and the ones accepted in Settings | Tools | Server Certificates) or the JDK trust store, and whether the hostname or SNI matches the leaf's Subject Alternative Names (wildcards cover one label; the subject CN is ignored, as browsers do). The handshake accepts any chain so expired, self-signed and mismatched certificates can still be inspected; nothing is ever added to a trust store.</li>
+      <li>Fetched chains get the usual validity banner, certificate cards with expiry, and the PEM bundle review (chain order, missing intermediate). Save as PEM writes the chain to a file of your choice.</li>
+      <li>The fetch runs in the background with a progress indicator and Cancel, times out after 10 seconds, explains unknown hosts, refused connections, timeouts and non-TLS ports, and goes through the IDE HTTP or SOCKS proxy when one is configured. No application data is sent.</li>
+      <li>This is the plugin's only network access, and it happens only when you run the action. No new runtime libraries.</li>
+    </ul>
     <p><b>1.2.1</b></p>
     <ul>
       <li>Listing description only: links to gmmhub.net now carry campaign parameters, and one line points to how to work with GMM. No change to the plugin's behavior, permissions or network use.</li>
@@ -123,6 +135,11 @@
                     class="com.architect.certviewer.tools.CompareCertificatesAction"
                     text="Compare Certificates..."
                     description="Compare two certificates field by field"/>
+            <action id="com.architect.certviewer.tools.FetchChain"
+                    class="com.architect.certviewer.remote.FetchChainAction"
+                    text="Fetch Certificate Chain from Host..."
+                    description="Connect to a TLS server and open the certificate chain it sends, with trust and hostname checks"
+                    icon="AllIcons.General.Web"/>
         </group>
         <action id="com.architect.certviewer.SupportAction" 
                 class="com.architect.certviewer.SupportAction" 
