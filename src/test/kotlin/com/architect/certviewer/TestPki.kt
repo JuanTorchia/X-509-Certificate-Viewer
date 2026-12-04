@@ -49,6 +49,8 @@ object TestPki {
         issuerKey: KeyPair = key,
         serial: Long = 1,
         ca: Boolean = false,
+        /** `DNS:name` or `IP:address` entries for the Subject Alternative Name extension. */
+        sans: List<String> = emptyList(),
     ): X509Certificate {
         val holder = JcaX509v3CertificateBuilder(
             X500Name("CN=$issuerCn"),
@@ -57,7 +59,13 @@ object TestPki {
             Date.from(notAfter),
             X500Name("CN=$cn"),
             key.public,
-        ).apply { if (ca) addExtension(Extension.basicConstraints, true, BasicConstraints(true)) }.build(signer(issuerKey))
+        ).apply {
+            if (ca) addExtension(Extension.basicConstraints, true, BasicConstraints(true))
+            if (sans.isNotEmpty()) {
+                val names = sans.map { if (it.startsWith("IP:")) GeneralName(GeneralName.iPAddress, it.removePrefix("IP:")) else GeneralName(GeneralName.dNSName, it.removePrefix("DNS:")) }
+                addExtension(Extension.subjectAlternativeName, false, GeneralNames(names.toTypedArray()))
+            }
+        }.build(signer(issuerKey))
         return JcaX509CertificateConverter().getCertificate(holder)
     }
 

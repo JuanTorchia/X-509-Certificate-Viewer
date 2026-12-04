@@ -5,6 +5,8 @@ import com.architect.certviewer.bundle.PemBundleFiles
 import com.architect.certviewer.model.CertificateDocument
 import com.architect.certviewer.model.CertificateDocuments
 import com.architect.certviewer.rating.RatingPrompt
+import com.architect.certviewer.remote.FetchedChainReport
+import com.architect.certviewer.remote.FetchedChains
 import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystorePasswords
 import com.architect.certviewer.settings.KeystoreResult
@@ -151,7 +153,15 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
             is CertificateDocument.Certificates -> {
                 // Bundle review works on PEM text; DER content has no blocks to review.
                 val review = if (content.firstOrNull() == 0x30.toByte()) null else reviewBundle(String(content, Charsets.UTF_8))
-                view.displayCertificates(document.certificates, review?.findings.orEmpty(), review?.reorderedText?.let { ::reorderChain })
+                // A fetched chain lives in a read-only in-memory file: it can be saved, not reordered in place.
+                val fetched = file.getUserData(FetchedChainReport.KEY)
+                view.displayCertificates(
+                    document.certificates,
+                    review?.findings.orEmpty(),
+                    review?.reorderedText?.takeIf { file.isWritable }?.let { ::reorderChain },
+                    connection = fetched,
+                    onSavePem = fetched?.let { { FetchedChains.saveAsPem(project, file) } },
+                )
             }
             is CertificateDocument.Requests -> view.displayRequests(document.requests)
             is CertificateDocument.RevocationLists -> view.displayRevocationLists(document.crls)

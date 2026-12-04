@@ -58,6 +58,7 @@ class RadarPanel(private val project: Project) : JPanel(BorderLayout()), com.int
         })
 
         val actions = DefaultActionGroup(RescanAction(), SettingsAction())
+        ActionManager.getInstance().getAction(FETCH_CHAIN_ACTION)?.let(actions::add)
         val toolbar = ActionManager.getInstance().createActionToolbar("CertificateRadar", actions, false)
         toolbar.targetComponent = this
 
@@ -129,6 +130,8 @@ class RadarPanel(private val project: Project) : JPanel(BorderLayout()), com.int
     }
 
     private companion object {
+        const val FETCH_CHAIN_ACTION = "com.architect.certviewer.tools.FetchChain"
+
         fun column(name: String, value: (RadarFinding) -> Any, renderer: TableCellRenderer? = null) = object : ColumnInfo<RadarFinding, Any>(name) {
             override fun valueOf(item: RadarFinding): Any = value(item)
             override fun getRenderer(item: RadarFinding?): TableCellRenderer? = renderer

@@ -180,8 +180,8 @@ whole project:
 
 ## Tools
 
-**Tools | CertView** has three actions. They work on the file selected in the
-Project view or open in the editor:
+**Tools | CertView** has four actions. The first three work on the file
+selected in the Project view or open in the editor:
 
 - **Convert to PEM**: writes the certificates of a PKCS#12, JKS or JCEKS
   keystore (asking for its password, or using a remembered one), or of a DER
@@ -196,6 +196,19 @@ Project view or open in the editor:
   dialog), shows both certificates field by field and highlights what differs,
   for example what a renewal changed. A chain file is compared by its first
   certificate.
+- **Fetch Certificate Chain from Host...** (also on the Certificate Radar
+  toolbar): enter `host[:port]` (443 by default) and an optional server name
+  (SNI). CertView performs a TLS handshake and opens the chain the server sent,
+  in the order received, as a read-only file in the viewer. A banner reports
+  the protocol and cipher, whether the chain validates against the IDE trust
+  store or the JDK trust store, and whether the hostname matches the leaf's
+  Subject Alternative Names; the validity banner and the PEM bundle review
+  (chain order, missing intermediate) apply as for any PEM file. **Save as
+  PEM** writes the chain to a file. CertView records the chain and then ends
+  the handshake, so broken chains can be inspected without completing a
+  connection; nothing is added to a trust store, the IDE proxy settings are
+  honoured, and no application data is sent. The fetch times out
+  after 10 seconds.
 
 Tools never overwrite an existing file: they add `-2`, `-3`... to the name.
 
@@ -210,8 +223,9 @@ Tools never overwrite an existing file: they add `-2`, `-3`... to the name.
 
 ## Privacy And Rating Prompt
 
-CertView makes no network requests and never shows or exports private key
-bytes. After several days of use (never in the first session) it may ask once
+CertView makes no network requests except the TLS handshake you start with
+**Fetch Certificate Chain from Host...**, and never shows or exports private
+key bytes. After several days of use (never in the first session) it may ask once
 or twice for a JetBrains Marketplace rating; choose **Don't ask again** or turn
 it off in **Settings | Tools | CertView X.509**.
 
