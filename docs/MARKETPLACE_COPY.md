@@ -27,12 +27,14 @@ remember them in the IDE password safe on request.
 
 The Certificate Radar tool window scans the whole project for expired and
 expiring certificates, weak keys, self-signed certificates and chains in the
-wrong order, and Tools | CertView converts certificates to PEM, generates
+wrong order. Tools | CertView creates and manages JKS/PKCS#12 keystores for free
+(import/export, aliases, passwords, conversion, key/self-signed certificate or
+CSR generation and entry comparison), converts certificates to PEM, generates
 self-signed certificates, compares two certificates field by field and fetches
 the certificate chain a TLS server sends, with trust store and hostname checks.
 Everything is free.
 
-This is an inspection tool. It does not replace certificate path validation,
+This is a local inspection and keystore-management tool. It does not replace certificate path validation,
 revocation checks, WebPKI policy validation, FIPS review, or organizational PKI
 policy decisions.
 
