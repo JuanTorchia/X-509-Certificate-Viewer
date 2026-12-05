@@ -36,7 +36,7 @@ Use it when you need to quickly inspect:
 - subject, issuer, serial number, validity dates, and common certificate data
 - certificate files during secure backend, PKI, identity, and signing work
 
-This is an inspection tool. It is not a certificate authority validator, WebPKI
+This is a local inspection and keystore-management tool. It is not a certificate authority validator, WebPKI
 policy engine, revocation checker, or replacement for organizational PKI review.
 
 ## Marketplace
@@ -180,7 +180,7 @@ whole project:
 
 ## Tools
 
-**Tools | CertView** has four actions. The first three work on the file
+**Tools | CertView** includes the certificate tools and the keystore manager. Certificate actions work on the file
 selected in the Project view or open in the editor:
 
 - **Convert to PEM**: writes the certificates of a PKCS#12, JKS or JCEKS
@@ -196,6 +196,15 @@ selected in the Project view or open in the editor:
   dialog), shows both certificates field by field and highlights what differs,
   for example what a renewal changed. A chain file is compared by its first
   certificate.
+- **Create or Manage Keystore...**: creates JKS or PKCS#12 stores; imports
+  PEM/DER certificates, private keys and chains, or PKCS#12 entries; exports
+  certificates, chains, explicitly confirmed unencrypted keys, or protected
+  PKCS#12 entries; renames/deletes aliases; changes keystore/entry passwords;
+  converts JKS ↔ PKCS#12 or exports PEM; generates RSA/EC key pairs with a
+  self-signed certificate or PKCS#10 CSR; and compares entries. Every
+  replacement requires confirmation and creates a unique sibling `.bak` first.
+  Passwords stay in memory and are never logged. See
+  [keystore parity and safety](docs/keystore-parity.md).
 - **Fetch Certificate Chain from Host...** (also on the Certificate Radar
   toolbar): enter `host[:port]` (443 by default) and an optional server name
   (SNI). CertView performs a TLS handshake and opens the chain the server sent,
@@ -210,7 +219,9 @@ selected in the Project view or open in the editor:
   honoured, and no application data is sent. The fetch times out
   after 10 seconds.
 
-Tools never overwrite an existing file: they add `-2`, `-3`... to the name.
+Certificate tools never overwrite an existing file: they add `-2`, `-3`... to
+the name. The keystore manager can replace a store only after explicit
+confirmation and an automatic `.bak` backup.
 
 ## IntelliJ Usage
 
@@ -224,8 +235,9 @@ Tools never overwrite an existing file: they add `-2`, `-3`... to the name.
 ## Privacy And Rating Prompt
 
 CertView makes no network requests except the TLS handshake you start with
-**Fetch Certificate Chain from Host...**, and never shows or exports private
-key bytes. After several days of use (never in the first session) it may ask once
+**Fetch Certificate Chain from Host...**. The viewer never shows key bytes; the
+keystore manager exports them only after a separate warning and explicit
+confirmation. After several days of use (never in the first session) it may ask once
 or twice for a JetBrains Marketplace rating; choose **Don't ask again** or turn
 it off in **Settings | Tools | CertView X.509**.
 
