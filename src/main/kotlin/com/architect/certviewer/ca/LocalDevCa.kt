@@ -1,6 +1,5 @@
 package com.architect.certviewer.ca
 
-import com.architect.certviewer.asn1.Der
 import com.architect.certviewer.keystore.KeystoreManager
 import com.architect.certviewer.tools.CertificateTools
 import com.architect.certviewer.tools.KeyChoice
@@ -13,15 +12,10 @@ import java.nio.file.attribute.PosixFilePermission
 import java.security.KeyPair
 import java.security.KeyStore
 import java.security.PrivateKey
-import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.time.Instant
 import java.util.Base64
 import java.util.Properties
-import javax.crypto.Cipher
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.IvParameterSpec
-import javax.crypto.spec.PBEKeySpec
 
 object LocalDevCa {
     const val MAX_VALIDITY_DAYS = 825
@@ -95,7 +89,7 @@ object LocalDevCa {
         certificate.verify(caCertificate.publicKey)
         val certificatePem = CertificateTools.toPem(listOf(certificate))
         val caPem = CertificateTools.toPem(listOf(caCertificate))
-        val privateKeyPem = encryptedPrivateKeyPem(pair.private, outputPassword)
+        val privateKeyPem = privateKeyPem(pair.private)
         val pkcs12 = chainStore("PKCS12", pair, certificate, caCertificate, commonName, outputPassword)
         val manager = KeystoreManager.create("JKS")
         manager.importPrivateKey(commonName, privateKeyPem(pair.private), (certificatePem + caPem).toByteArray(), outputPassword)
@@ -138,26 +132,6 @@ object LocalDevCa {
         val store = KeyStore.getInstance(type).apply { load(null, null) }
         store.setKeyEntry(alias, pair.private, password, arrayOf(leaf, ca))
         return java.io.ByteArrayOutputStream().also { store.store(it, password) }.toByteArray()
-    }
-
-    private fun encryptedPrivateKeyPem(key: PrivateKey, password: CharArray): String {
-        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
-        val iv = ByteArray(16).also(SecureRandom()::nextBytes)
-        val iterations = 210_000
-        val derived = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(PBEKeySpec(password, salt, iterations, 256)).encoded
-        val encrypted = Cipher.getInstance("AES/CBC/PKCS5Padding").run {
-            init(Cipher.ENCRYPT_MODE, javax.crypto.spec.SecretKeySpec(derived, "AES"), IvParameterSpec(iv))
-            doFinal(key.encoded)
-        }
-        derived.fill(0)
-        val prf = Der.sequence(Der.oid("1.2.840.113549.2.9"), Der.tlv(Der.NULL, byteArrayOf()))
-        val pbkdf2 = Der.sequence(
-            Der.oid("1.2.840.113549.1.5.12"),
-            Der.sequence(Der.octetString(salt), Der.integer(iterations.toBigInteger()), Der.integer(32.toBigInteger()), prf),
-        )
-        val aes = Der.sequence(Der.oid("2.16.840.1.101.3.4.1.42"), Der.octetString(iv))
-        val algorithm = Der.sequence(Der.oid("1.2.840.113549.1.5.13"), Der.sequence(pbkdf2, aes))
-        return pem("ENCRYPTED PRIVATE KEY", Der.sequence(algorithm, Der.octetString(encrypted)))
     }
 
     private fun privateKeyPem(key: PrivateKey): String = pem("PRIVATE KEY", key.encoded)

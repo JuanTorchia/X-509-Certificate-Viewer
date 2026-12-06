@@ -195,9 +195,11 @@ selected in the Project view or open in the editor:
 - **Local Development CA...**: creates `CertView Local Dev CA <user>@<host>`
   in the IDE configuration directory with an encrypted private key, then issues
   certificates for `localhost`, multiple hostnames, wildcards, IPv4 and IPv6
-  SANs. Validity is configurable up to 825 days. Each issue exports an
-  encrypted PEM key, PEM certificate, PKCS#12 and JKS without overwriting
-  existing files. Install/uninstall supports Linux
+  SANs. Validity is configurable up to 825 days. Each issue exports a PEM key,
+  PEM certificate, password-protected PKCS#12 and JKS without overwriting
+  existing files. The mkcert-style PEM key is unencrypted, so the UI requires
+  a separate warning confirmation and uses owner-only permissions where supported.
+  Install/uninstall supports Linux
   (`update-ca-certificates`/`update-ca-trust`), macOS (`security`), Windows
   (`certutil`) and the IDE/JDK `cacerts`; CertView shows the exact command and
   asks for confirmation every time, so trust is never installed silently.

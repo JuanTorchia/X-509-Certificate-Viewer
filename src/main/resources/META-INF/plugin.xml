@@ -45,7 +45,7 @@
     <p><b>1.5.0</b></p>
     <ul>
       <li>Local Development CA under Tools | CertView: encrypted per-user/per-host CA, with leaf certificates for localhost, multiple DNS names, wildcards, IPv4 and IPv6 SANs and configurable validity up to 825 days.</li>
-      <li>Exports an encrypted PEM key, PEM certificate, PKCS#12 and JKS; OpenSSL and keytool interoperability are tested.</li>
+      <li>Exports a PEM key and certificate plus password-protected PKCS#12 and JKS; the unencrypted mkcert-style PEM key requires a separate warning confirmation. OpenSSL and keytool interoperability are tested.</li>
       <li>Opt-in install and uninstall for Linux, macOS, Windows and IDE/JDK cacerts. CertView always displays the exact command and asks for confirmation; trust is never changed silently.</li>
     </ul>
     <p><b>1.4.0</b></p>

@@ -33,14 +33,14 @@ class LocalDevCaTest {
             assertEquals(-1, issued.certificate.basicConstraints)
             val sans = issued.certificate.subjectAlternativeNames.map { it[1].toString() }
             assertTrue(sans.containsAll(listOf("localhost", "api.example.test", "*.dev.example.test", "127.0.0.1", "0:0:0:0:0:0:0:1")))
-            assertTrue(issued.privateKeyPem.contains("BEGIN ENCRYPTED PRIVATE KEY"))
+            assertTrue(issued.privateKeyPem.contains("BEGIN PRIVATE KEY"))
 
             val leaf = directory.resolve("leaf.pem").also { Files.writeString(it, issued.certificatePem) }
             val key = directory.resolve("leaf-key.pem").also { Files.writeString(it, issued.privateKeyPem) }
             val p12 = directory.resolve("leaf.p12").also { Files.write(it, issued.pkcs12) }
             val jks = directory.resolve("leaf.jks").also { Files.write(it, issued.jks) }
             assertCommand("openssl", "verify", "-CAfile", paths.certificate.toString(), leaf.toString())
-            assertCommand("openssl", "pkey", "-in", key.toString(), "-passin", "pass:${String(outputPassword)}", "-noout")
+            assertCommand("openssl", "pkey", "-in", key.toString(), "-noout")
             assertCommand("keytool", "-list", "-storetype", "PKCS12", "-keystore", p12.toString(), "-storepass", String(outputPassword))
             assertCommand("keytool", "-list", "-storetype", "JKS", "-keystore", jks.toString(), "-storepass", String(outputPassword))
         } finally {

@@ -18,6 +18,7 @@ import com.intellij.openapi.application.PathManager
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFilePermission
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 
 class LocalDevCaAction : DumbAwareAction() {
@@ -68,7 +69,14 @@ class LocalDevCaAction : DumbAwareAction() {
             val proposed = names.first().value.removePrefix("*.").replace(Regex("[^A-Za-z0-9._-]+"), "-")
             val desired = Messages.showInputDialog(project, "Base file name", TITLE, null, proposed, null)?.trim()?.takeIf(FILE_NAME::matches)
                 ?: return Messages.showErrorDialog(project, "Use letters, digits, dots, dashes and underscores.", TITLE)
-            withNewPassword(project, "Password for the encrypted PEM key, PKCS#12 and JKS files") { outputPassword ->
+            val confirmed = Messages.showYesNoDialog(
+                project,
+                "The PEM key export is unencrypted, like mkcert output, and will be written as an owner-readable file where the operating system supports permissions. PKCS#12 and JKS remain password protected. Continue?",
+                "Confirm Private Key Export",
+                Messages.getWarningIcon(),
+            )
+            if (confirmed != Messages.YES) return
+            withNewPassword(project, "Password for the PKCS#12 and JKS files") { outputPassword ->
                 runCatching {
                     val issued = LocalDevCa.issue(paths, caPassword, names, days, outputPassword)
                     val base = freeBase(directory.toNioPath(), desired)
@@ -78,7 +86,13 @@ class LocalDevCaAction : DumbAwareAction() {
                         "$base.p12" to issued.pkcs12,
                         "$base.jks" to issued.jks,
                     )
-                    outputs.forEach { (name, bytes) -> Files.write(directory.toNioPath().resolve(name), bytes, StandardOpenOption.CREATE_NEW) }
+                    outputs.forEach { (name, bytes) ->
+                        val target = directory.toNioPath().resolve(name)
+                        Files.write(target, bytes, StandardOpenOption.CREATE_NEW)
+                        if (!name.endsWith("-cert.pem")) runCatching {
+                            Files.setPosixFilePermissions(target, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE))
+                        }
+                    }
                     directory.refresh(false, false)
                     open(project, directory.toNioPath().resolve("$base-cert.pem"))
                     notify(project, "Exported ${outputs.keys.joinToString()}.")
