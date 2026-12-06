@@ -24,6 +24,7 @@
       <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand.</li>
       <li>Tools | CertView: convert keystore, DER and PKCS#7 certificates to PEM, generate a self-signed certificate with DNS names (PKCS#12 + PEM), and compare two certificates field by field.</li>
       <li>Create and manage JKS/PKCS#12 keystores for free: import/export entries, rename/delete aliases, change passwords, convert formats, generate a key with a self-signed certificate or CSR, and compare entries. Confirmed overwrites always create a .bak backup.</li>
+      <li>Create an encrypted local development CA, issue localhost/DNS/wildcard/IP certificates as PEM, PKCS#12 and JKS, and explicitly install or uninstall it from OS and IDE/JDK trust stores after reviewing the exact command.</li>
       <li>Review PEM bundles: a private key that does not match its certificate, chains out of order (with a quick fix to reorder them) and missing intermediates.</li>
       <li>Tools | CertView | Fetch Certificate Chain from Host: enter host[:port] and an optional SNI to open the chain a TLS server sends, in server order, with whether it validates against the IDE and JDK trust stores, whether the hostname matches its Subject Alternative Names, expiry, the PEM bundle review, and Save as PEM.</li>
     </ul>
@@ -41,6 +42,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.5.0</b></p>
+    <ul>
+      <li>Local Development CA under Tools | CertView: encrypted per-user/per-host CA, with leaf certificates for localhost, multiple DNS names, wildcards, IPv4 and IPv6 SANs and configurable validity up to 825 days.</li>
+      <li>Exports an encrypted PEM key, PEM certificate, PKCS#12 and JKS; OpenSSL and keytool interoperability are tested.</li>
+      <li>Opt-in install and uninstall for Linux, macOS, Windows and IDE/JDK cacerts. CertView always displays the exact command and asks for confirmation; trust is never changed silently.</li>
+    </ul>
     <p><b>1.4.0</b></p>
     <ul>
       <li>Full JKS and PKCS#12 management in Tools | CertView | Create or Manage Keystore: create stores; import certificates, keys/chains and PKCS#12 entries; export certificates, chains, explicitly confirmed unencrypted keys and protected PKCS#12 entries; rename/delete aliases; change store/entry passwords; convert JKS, PKCS#12 and PEM; generate RSA/EC keys with a self-signed certificate or CSR; and compare entries. Everything is free.</li>
@@ -90,6 +97,7 @@
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends>org.jetbrains.plugins.terminal</depends>
 
     <!-- Support for dynamic loading (no restart required) -->
     <extensions defaultExtensionNs="com.intellij">
@@ -142,6 +150,10 @@
                     class="com.architect.certviewer.tools.GenerateSelfSignedAction"
                     text="Generate Self-Signed Certificate..."
                     description="Create a self-signed certificate with DNS names as a password-protected PKCS#12 file and a PEM certificate"/>
+            <action id="com.architect.certviewer.ca.LocalDevCa"
+                    class="com.architect.certviewer.ca.LocalDevCaAction"
+                    text="Local Development CA..."
+                    description="Create a local development CA, issue certificates, and explicitly manage OS or JDK trust"/>
             <action id="com.architect.certviewer.tools.Compare"
                     class="com.architect.certviewer.tools.CompareCertificatesAction"
                     text="Compare Certificates..."

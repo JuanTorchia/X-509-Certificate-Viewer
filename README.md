@@ -192,6 +192,15 @@ selected in the Project view or open in the editor:
   certificate, protected by the password you enter) and `<name>.pem`
   (certificate only) next to the selected file. The private key is never shown
   and exists only inside the PKCS#12 file. Built with the JDK only.
+- **Local Development CA...**: creates `CertView Local Dev CA <user>@<host>`
+  in the IDE configuration directory with an encrypted private key, then issues
+  certificates for `localhost`, multiple hostnames, wildcards, IPv4 and IPv6
+  SANs. Validity is configurable up to 825 days. Each issue exports an
+  encrypted PEM key, PEM certificate, PKCS#12 and JKS without overwriting
+  existing files. Install/uninstall supports Linux
+  (`update-ca-certificates`/`update-ca-trust`), macOS (`security`), Windows
+  (`certutil`) and the IDE/JDK `cacerts`; CertView shows the exact command and
+  asks for confirmation every time, so trust is never installed silently.
 - **Compare Certificates...**: with two files selected (or chosen in a file
   dialog), shows both certificates field by field and highlights what differs,
   for example what a renewal changed. A chain file is compared by its first
