@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0 - 2026-12-06
+
+### Added
+
+- **Tools | CertView | Local Development CA...** creates a clearly named per-user/per-host CA in the IDE configuration directory, with its RSA-3072 private key encrypted inside a password-protected PKCS#12 file.
+- Issue EC P-256 development certificates for `localhost`, multiple DNS names, wildcards, IPv4 and IPv6 SANs. Leaf validity is configurable up to 825 days; each issue exports a PEM key, PEM certificate, password-protected PKCS#12 and JKS without overwriting files. The UI explicitly warns that the mkcert-style PEM key is unencrypted.
+- Explicit CA trust management for Linux (`update-ca-certificates` or `update-ca-trust`), macOS (`security`), Windows (`certutil`) and the current IDE/JDK `cacerts`. CertView always displays the exact install or uninstall command and requires confirmation before executing it.
+- OpenSSL and keytool interoperability tests validate issued chains and every export format.
+
+### Security
+
+- CA private keys are encrypted at rest, passwords are not persisted or logged, private files use owner-only permissions where supported, and trust stores are never changed silently. Unencrypted PEM leaf-key export requires an explicit warning confirmation.
+
 ## 1.4.0 - 2026-12-05
 
 ### Added

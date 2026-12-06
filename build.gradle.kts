@@ -42,6 +42,7 @@ repositories {
 dependencies {
     intellijPlatform {
         intellijIdea("2026.1.3")
+        bundledPlugin("org.jetbrains.plugins.terminal")
         testFramework(TestFrameworkType.Platform)
         testFramework(TestFrameworkType.Starter, configurationName = "integrationTestImplementation")
     }
