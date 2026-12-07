@@ -4,7 +4,7 @@
     <vendor email="me@juanchi.dev" url="https://juanchi.dev/en">Juan Torchia</vendor>
 
     <description><![CDATA[
-    Inspect X.509 certificates and Java keystores directly inside IntelliJ-based IDEs.
+    Inspect X.509 certificates and Java keystores, and validate cert-manager resources, directly inside IntelliJ-based IDEs.
     <br/><br/>
     CertView X.509 keeps local certificate inspection close to Java,
     PKI, digital identity, signing, and secure backend work. Open certificate
@@ -27,6 +27,7 @@
       <li>Create an encrypted local development CA, issue localhost/DNS/wildcard/IP certificates as PEM, PKCS#12 and JKS, and explicitly install or uninstall it from OS and IDE/JDK trust stores after reviewing the exact command.</li>
       <li>Review PEM bundles: a private key that does not match its certificate, chains out of order (with a quick fix to reorder them) and missing intermediates.</li>
       <li>Tools | CertView | Fetch Certificate Chain from Host: enter host[:port] and an optional SNI to open the chain a TLS server sends, in server order, with whether it validates against the IDE and JDK trust stores, whether the hostname matches its Subject Alternative Names, expiry, the PEM bundle review, and Save as PEM.</li>
+      <li>Validate cert-manager Certificate, Issuer, ClusterIssuer and CertificateRequest resources in YAML and Helm with official-CRD completion and hover, issuance previews, and project diagnostics for references, TLS hosts, renewal, keys, rotation, ACME solvers and CA Secrets.</li>
     </ul>
     <br/>
     Files are inspected offline. The only network connection is the TLS handshake you start with Fetch Certificate Chain from Host,
@@ -42,6 +43,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.6.0</b></p>
+    <ul>
+      <li>cert-manager.io/v1 Certificate, Issuer, ClusterIssuer and read-only CertificateRequest support in YAML and Helm, with completion and documentation generated from the official v1.21.3 CRDs.</li>
+      <li>Resource hover previews SANs, validity, key, rotation policy and issuer. ACME, CA and SelfSigned resources receive semantic validation; other issuer types remain schema-and-hover only.</li>
+      <li>Project inspections cover missing issuer and CA Secret references, Ingress/Gateway TLS host mismatches, renewal timing, weak keys, rotation hints and conservative ACME solver errors, while dynamic Helm values avoid missing-reference warnings.</li>
+    </ul>
     <p><b>1.5.0</b></p>
     <ul>
       <li>Local Development CA under Tools | CertView: encrypted per-user/per-host CA, with leaf certificates for localhost, multiple DNS names, wildcards, IPv4 and IPv6 SANs and configurable validity up to 825 days.</li>
@@ -97,7 +104,9 @@
     ]]></change-notes>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.json</depends>
     <depends>org.jetbrains.plugins.terminal</depends>
+    <depends>org.jetbrains.plugins.yaml</depends>
 
     <!-- Support for dynamic loading (no restart required) -->
     <extensions defaultExtensionNs="com.intellij">
@@ -120,6 +129,17 @@
                          level="WARNING"
                          implementationClass="com.architect.certviewer.bundle.PemBundleInspection"/>
 
+        <localInspection language="yaml"
+                         shortName="CertManagerValidation"
+                         displayName="cert-manager resource validation"
+                         groupName="CertView"
+                         enabledByDefault="true"
+                         level="WARNING"
+                         implementationClass="com.architect.certviewer.certmanager.CertManagerInspection"/>
+
+        <lang.documentationProvider language="yaml"
+                                    implementationClass="com.architect.certviewer.certmanager.CertManagerDocumentationProvider"/>
+
         <notificationGroup id="CertView X.509" displayType="BALLOON"/>
 
         <projectConfigurable parentId="tools"
@@ -133,6 +153,10 @@
                     factoryClass="com.architect.certviewer.radar.RadarToolWindowFactory"/>
 
         <postStartupActivity implementation="com.architect.certviewer.radar.RadarStartupActivity"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="JavaScript.JsonSchema">
+        <ProviderFactory implementation="com.architect.certviewer.certmanager.CertManagerJsonSchemaProviderFactory"/>
     </extensions>
 
     <actions>

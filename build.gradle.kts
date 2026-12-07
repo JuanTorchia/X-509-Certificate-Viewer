@@ -43,6 +43,7 @@ dependencies {
     intellijPlatform {
         intellijIdea("2026.1.3")
         bundledPlugin("org.jetbrains.plugins.terminal")
+        bundledPlugin("org.jetbrains.plugins.yaml")
         testFramework(TestFrameworkType.Platform)
         testFramework(TestFrameworkType.Starter, configurationName = "integrationTestImplementation")
     }

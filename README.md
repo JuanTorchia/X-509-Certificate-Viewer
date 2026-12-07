@@ -119,6 +119,32 @@ Input size limits:
 
 Oversized files are refused before parsing to keep the IDE responsive.
 
+## cert-manager YAML and Helm Validation
+
+CertView recognises `cert-manager.io/v1` `Certificate`, `Issuer`,
+`ClusterIssuer`, and `CertificateRequest` resources in YAML and Helm templates.
+The bundled JSON Schema is generated reproducibly from the official
+cert-manager v1.21.3 CRDs and provides completion, validation, and field
+documentation. Hovering a resource summarizes the SANs, validity, key,
+rotation policy, and issuer that will be requested. `CertificateRequest` is
+intentionally hover-only.
+
+The **cert-manager resource validation** inspection reports:
+
+- `issuerRef` values whose Issuer or ClusterIssuer is absent from the project
+- empty certificate names and SANs that do not cover Ingress or Gateway hosts using the same `secretName`
+- invalid or very short `duration` / `renewBefore` values
+- RSA keys below 2048 bits, unsupported algorithms or ECDSA sizes, and explicit `rotationPolicy: Never`
+- HTTP-01 solvers without one ingress selector, credential-less Cloudflare/Akamai/DigitalOcean DNS-01 solvers, and missing CA signing Secrets
+
+ACME, CA, and SelfSigned issuers receive semantic validation; other issuer
+types still receive CRD completion and hover. Dynamic Helm values are not
+reported as missing project references. Disable the inspection under
+**Settings | Editor | Inspections | CertView**. The versioned catalog,
+generator, input URLs, and SHA-256 hashes live under
+`src/main/resources/catalog/cert-manager/` and
+`scripts/cert-manager-catalog/`.
+
 ## PEM Bundle Review
 
 A `.pem`, `.crt` or `.cer` file with several PEM blocks, or a certificate and
