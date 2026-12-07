@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0 - 2026-12-07
+
+### Added
+
+- Recognize `cert-manager.io/v1` Certificate, Issuer, ClusterIssuer, and CertificateRequest resources in YAML and Helm. Hover previews the requested SANs, validity, key, rotation policy, and issuer; CertificateRequest remains read-only.
+- Completion, validation, and field documentation from a bundled schema generated reproducibly from the official cert-manager v1.21.3 CRDs, with source URLs and SHA-256 input hashes recorded in the catalog.
+- Project diagnostics for missing Issuer/ClusterIssuer and CA Secret references; empty or Ingress/Gateway-mismatched certificate names; invalid renewal windows; weak or unsupported keys; explicit private-key reuse; and conservative ACME HTTP-01/DNS-01 solver errors.
+
+### Notes
+
+- ACME, CA, and SelfSigned issuers receive semantic validation. Other issuer types receive schema completion and hover only. Dynamic Helm references do not produce missing-reference warnings.
+
 ## 1.5.0 - 2026-12-06
 
 ### Added

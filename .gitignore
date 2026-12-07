@@ -14,6 +14,13 @@ allure-results/
 # Kotlin
 bin/
 *.kompiled
+.kotlin/
+
+# Node-based catalog tooling
+node_modules/
+
+# Python security tooling
+__pycache__/
 
 # Certificate / Secret files (based on publishing guide)
 *.pem
