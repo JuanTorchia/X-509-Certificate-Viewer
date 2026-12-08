@@ -40,6 +40,13 @@ class CertViewConfigurable(private val project: Project) : BoundConfigurable("Ce
                         .comment("For example <code>build/**</code> or <code>**/test-fixtures/**</code>.")
                 }
             }
+            group("Remote Hosts Radar") {
+                row {
+                    checkBox("Scan certview-hosts.yaml when the project opens")
+                        .bindSelected(state::remoteHostsScanOnOpen)
+                        .comment("Disabled by default because it creates outbound TLS connections. Scans are direct and send no application data.")
+                }
+            }
             group("Feedback") {
                 row {
                     checkBox("Occasionally ask for a JetBrains Marketplace rating (at most twice)")

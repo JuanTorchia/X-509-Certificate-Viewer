@@ -22,6 +22,7 @@
       <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; tick Remember password to keep it in the IDE password safe.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
       <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand.</li>
+      <li>Remote Hosts Radar: keep commented host:port, optional SNI and label entries in certview-hosts.yaml, validate the file in the editor, then scan with a four-connection limit and 10-second timeout. The urgency-sorted table reports subject, issuer, days left, expiry, hostname, chain, self-signed and weak-key problems.</li>
       <li>Tools | CertView: convert keystore, DER and PKCS#7 certificates to PEM, generate a self-signed certificate with DNS names (PKCS#12 + PEM), and compare two certificates field by field.</li>
       <li>Create and manage JKS/PKCS#12 keystores for free: import/export entries, rename/delete aliases, change passwords, convert formats, generate a key with a self-signed certificate or CSR, and compare entries. Confirmed overwrites always create a .bak backup.</li>
       <li>Create an encrypted local development CA, issue localhost/DNS/wildcard/IP certificates as PEM, PKCS#12 and JKS, and explicitly install or uninstall it from OS and IDE/JDK trust stores after reviewing the exact command.</li>
@@ -30,8 +31,8 @@
       <li>Validate cert-manager Certificate, Issuer, ClusterIssuer and CertificateRequest resources in YAML and Helm with official-CRD completion and hover, issuance previews, and project diagnostics for references, TLS hosts, renewal, keys, rotation, ACME solvers and CA Secrets.</li>
     </ul>
     <br/>
-    Files are inspected offline. The only network connection is the TLS handshake you start with Fetch Certificate Chain from Host,
-    which honours the IDE proxy settings and sends no application data.
+    Files are inspected offline. Network access is limited to TLS handshakes started by Fetch Certificate Chain from Host or Remote Hosts Radar.
+    Individual fetches can honour the IDE proxy; radar scans are direct. Neither feature sends application-protocol data.
     <br/><br/>
     This is a local inspection and keystore-management tool. It does not replace certificate path validation,
     revocation checks, WebPKI policy validation, or organizational PKI review.
@@ -43,6 +44,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.7.0</b></p>
+    <ul>
+      <li>Remote Hosts Radar reads <code>certview-hosts.yaml</code>, including comments, shorthand host:port entries and optional SNI and labels. The YAML inspection flags invalid entries before a scan.</li>
+      <li>Tools | CertView | Scan Hosts opens an urgency-sorted table with host, subject, issuer, days to expiry and status for expired, soon-expiring, hostname-mismatched, incomplete, self-signed and weak-key endpoints.</li>
+      <li>Scans use a 10-second timeout and at most four direct TLS handshakes in parallel. They send no proxy or application-protocol data.</li>
+    </ul>
     <p><b>1.6.0</b></p>
     <ul>
       <li>cert-manager.io/v1 Certificate, Issuer, ClusterIssuer and read-only CertificateRequest support in YAML and Helm, with completion and documentation generated from the official v1.21.3 CRDs.</li>
@@ -137,6 +144,14 @@
                          level="WARNING"
                          implementationClass="com.architect.certviewer.certmanager.CertManagerInspection"/>
 
+        <localInspection language="yaml"
+                         shortName="CertViewRemoteHosts"
+                         displayName="CertView remote hosts manifest"
+                         groupName="CertView"
+                         enabledByDefault="true"
+                         level="WARNING"
+                         implementationClass="com.architect.certviewer.remote.RemoteHostsInspection"/>
+
         <lang.documentationProvider language="yaml"
                                     implementationClass="com.architect.certviewer.certmanager.CertManagerDocumentationProvider"/>
 
@@ -151,6 +166,11 @@
                     anchor="bottom"
                     icon="AllIcons.General.InspectionsEye"
                     factoryClass="com.architect.certviewer.radar.RadarToolWindowFactory"/>
+
+        <toolWindow id="Remote Hosts Radar"
+                    anchor="bottom"
+                    icon="AllIcons.General.Web"
+                    factoryClass="com.architect.certviewer.remote.RemoteHostsToolWindowFactory"/>
 
         <postStartupActivity implementation="com.architect.certviewer.radar.RadarStartupActivity"/>
     </extensions>
@@ -187,6 +207,11 @@
                     text="Fetch Certificate Chain from Host..."
                     description="Connect to a TLS server and open the certificate chain it sends, with trust and hostname checks"
                     icon="AllIcons.General.Web"/>
+            <action id="com.architect.certviewer.remote.ScanHosts"
+                    class="com.architect.certviewer.remote.ScanRemoteHostsAction"
+                    text="Scan Hosts"
+                    description="Scan the TLS endpoints listed in certview-hosts.yaml and show an urgency-sorted table"
+                    icon="AllIcons.Actions.Refresh"/>
         </group>
         <action id="com.architect.certviewer.SupportAction" 
                 class="com.architect.certviewer.SupportAction" 

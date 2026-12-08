@@ -15,6 +15,7 @@ class CertViewSettingsState : BaseState() {
     /** "Expiring soon" threshold for the validity banner and the Certificate Radar. */
     var expiringDays by property(Validity.DEFAULT_EXPIRING_DAYS)
     var radarScanOnOpen by property(true)
+    var remoteHostsScanOnOpen by property(false)
 }
 
 class RadarProjectSettingsState : BaseState() {

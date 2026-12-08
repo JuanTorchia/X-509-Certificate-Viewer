@@ -27,7 +27,13 @@ remember them in the IDE password safe on request.
 
 The Certificate Radar tool window scans the whole project for expired and
 expiring certificates, weak keys, self-signed certificates and chains in the
-wrong order. Tools | CertView creates and manages JKS/PKCS#12 keystores for free
+wrong order. Remote Hosts Radar reads `certview-hosts.yaml`; its urgency-sorted
+table reports subject, issuer, days to expiry, hostname and chain problems for
+workspace TLS endpoints. Manifest diagnostics run in the editor; scans use at
+most four direct TLS handshakes, time out after 10 seconds and send no
+application data.
+
+Tools | CertView creates and manages JKS/PKCS#12 keystores for free
 (import/export, aliases, passwords, conversion, key/self-signed certificate or
 CSR generation and entry comparison), converts certificates to PEM, generates
 self-signed certificates, compares two certificates field by field and fetches
