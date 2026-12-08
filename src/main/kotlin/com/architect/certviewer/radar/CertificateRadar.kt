@@ -3,6 +3,9 @@ package com.architect.certviewer.radar
 import com.architect.certviewer.rating.RatingPrompt
 import com.architect.certviewer.settings.CertViewSettings
 import com.architect.certviewer.settings.RadarProjectSettings
+import com.architect.certviewer.remote.REMOTE_HOSTS_FILE
+import com.architect.certviewer.remote.RemoteHostsPanels
+import com.architect.certviewer.remote.ScanRemoteHostsAction
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
@@ -13,6 +16,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.DumbService
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.startup.ProjectActivity
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.messages.Topic
@@ -83,7 +87,15 @@ class CertificateRadar(private val project: Project) {
 
 class RadarStartupActivity : ProjectActivity {
     override suspend fun execute(project: Project) {
-        if (!CertViewSettings.getInstance().state.radarScanOnOpen) return
-        DumbService.getInstance(project).runWhenSmart { CertificateRadar.getInstance(project).scan(notify = true) }
+        val state = CertViewSettings.getInstance().state
+        if (!state.radarScanOnOpen && !state.remoteHostsScanOnOpen) return
+        DumbService.getInstance(project).runWhenSmart {
+            if (state.radarScanOnOpen) CertificateRadar.getInstance(project).scan(notify = true)
+            if (state.remoteHostsScanOnOpen && project.guessProjectDir()?.findChild(REMOTE_HOSTS_FILE) != null) {
+                ToolWindowManager.getInstance(project).getToolWindow(ScanRemoteHostsAction.TOOL_WINDOW_ID)?.activate {
+                    RemoteHostsPanels.panel(project)?.scan()
+                }
+            }
+        }
     }
 }

@@ -119,6 +119,33 @@ Input size limits:
 
 Oversized files are refused before parsing to keep the IDE responsive.
 
+## Remote Hosts Radar
+
+Put the TLS endpoints a workspace depends on in `certview-hosts.yaml` and run
+**Tools | CertView | Scan Hosts**. Comments, shorthand `host:port` entries, and
+object entries with optional SNI and labels are supported:
+
+```yaml
+# Production endpoints
+hosts:
+  - api.example.com:443
+  - host: 10.0.0.12
+    port: 8443
+    sni: internal-api.example.com
+    label: Internal API
+```
+
+The **Remote Hosts Radar** table is sorted by urgency and shows host, subject,
+issuer, days to expiry, and status. It flags expired and soon-expiring leaf
+certificates, hostname mismatches, incomplete chains, self-signed leaves, and
+weak keys. The editor reports malformed manifest entries before scanning.
+
+Each scan is limited to four parallel connections and a 10-second timeout per
+host. CertView connects directly and sends only the TLS handshake: no HTTP,
+proxy negotiation, STARTTLS, revocation lookup, telemetry, or other application
+data is sent. An opt-in setting can rescan when the project opens; it is disabled
+by default because it creates outbound connections.
+
 ## cert-manager YAML and Helm Validation
 
 CertView recognises `cert-manager.io/v1` `Certificate`, `Issuer`,
