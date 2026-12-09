@@ -49,6 +49,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.8.4</b></p>
+    <ul>
+      <li>Keep signed release validation deterministic on GitHub-hosted runners whose unprivileged namespace policy suspends sandboxed JCEF, without changing the installed plugin's browser settings.</li>
+    </ul>
     <p><b>1.8.3</b></p>
     <ul>
       <li>Stabilize the signed release validation flow after an IDE smoke-test toggle could open and immediately close when the UI exposed duplicate matches.</li>

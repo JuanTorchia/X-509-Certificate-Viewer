@@ -50,7 +50,9 @@ class MarketplaceSandboxSmokeTest {
             ).withVersion("2026.1.3"),
         ).apply {
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
-        }.runIdeWithDriver().useDriverAndCloseIde {
+        }.runIdeWithDriver(configure = {
+            withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
+        }).useDriverAndCloseIde {
             val projectOpenDeadline = System.currentTimeMillis() + 60_000
             while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
                 Thread.sleep(1_000)
@@ -103,7 +105,9 @@ class MarketplaceSandboxSmokeTest {
             ).withVersion("2026.1.3"),
         ).apply {
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
-        }.runIdeWithDriver().useDriverAndCloseIde {
+        }.runIdeWithDriver(configure = {
+            withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
+        }).useDriverAndCloseIde {
             val projectOpenDeadline = System.currentTimeMillis() + 60_000
             while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
                 Thread.sleep(1_000)
@@ -143,7 +147,9 @@ class MarketplaceSandboxSmokeTest {
             ).withVersion("2026.1.3"),
         ).apply {
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
-        }.runIdeWithDriver().useDriverAndCloseIde {
+        }.runIdeWithDriver(configure = {
+            withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
+        }).useDriverAndCloseIde {
             val projectOpenDeadline = System.currentTimeMillis() + 60_000
             while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
                 Thread.sleep(1_000)
@@ -204,7 +210,9 @@ class MarketplaceSandboxSmokeTest {
             ).withVersion("2026.1.3"),
         ).apply {
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
-        }.runIdeWithDriver().useDriverAndCloseIde {
+        }.runIdeWithDriver(configure = {
+            withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
+        }).useDriverAndCloseIde {
             val uiRobot = ui
             waitUntil(120_000, "the Certificate Radar notification") { uiRobot.xx { byVisibleText("Show findings") }.list().isNotEmpty() }
             uiRobot.x { byVisibleText("Show findings") }.click()

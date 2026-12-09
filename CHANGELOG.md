@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.4 - 2026-12-09
+
+### Fixed
+
+- Disable the JCEF process sandbox only inside disposable IntelliJ UI test
+  processes so GitHub-hosted runners with restricted unprivileged namespaces
+  can render the certificate viewer instead of suspending the embedded browser.
+
 ## 1.8.3 - 2026-12-09
 
 ### Fixed
