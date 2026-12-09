@@ -244,8 +244,9 @@ whole project:
   verifies a CRL distribution point. Results are cached briefly; every request
   has a seven-second timeout and a 10 MiB response limit. This CRL fallback is
   important for issuers such as Let's Encrypt, whose OCSP service ended in 2025.
-See the official [CA/B Forum SC-081 ballot](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)
-and [Let's Encrypt OCSP end-of-life notice](https://letsencrypt.org/2025/08/06/ocsp-service-has-reached-end-of-life.html).
+See the official [CA/B Forum SC-081 ballot](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/),
+[RFC 9919 SHA-256 OCSP profile](https://www.rfc-editor.org/rfc/rfc9919.html), and
+[Let's Encrypt OCSP end-of-life notice](https://letsencrypt.org/2025/08/06/ocsp-service-has-reached-end-of-life.html).
 - Double-click a finding (or press Enter) to open the file.
 - Files larger than 8 MB are skipped, and a scan stops after 2,000 files.
 - **Settings | Tools | CertView X.509** holds the expiry threshold (also used

@@ -3,6 +3,9 @@ package com.architect.certviewer.revocation
 import org.bouncycastle.asn1.x509.AccessDescription
 import org.bouncycastle.asn1.ASN1OctetString
 import org.bouncycastle.asn1.ASN1Primitive
+import org.bouncycastle.asn1.DERNull
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier
 import org.bouncycastle.asn1.x509.AuthorityInformationAccess
 import org.bouncycastle.asn1.x509.CRLDistPoint
 import org.bouncycastle.asn1.x509.Extension
@@ -68,7 +71,7 @@ object RevocationChecker {
     }
 
     private fun checkOcsp(certificate: X509Certificate, issuer: X509Certificate, url: String): RevocationResult {
-        val digest = JcaDigestCalculatorProviderBuilder().build().get(CertificateID.HASH_SHA1)
+        val digest = JcaDigestCalculatorProviderBuilder().build().get(AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256, DERNull.INSTANCE))
         val id = CertificateID(digest, JcaX509CertificateHolder(issuer), certificate.serialNumber)
         val requestBytes = OCSPReqBuilder().addRequest(id).build().encoded
         val responseBytes = request(url, "application/ocsp-request", "application/ocsp-response", requestBytes)

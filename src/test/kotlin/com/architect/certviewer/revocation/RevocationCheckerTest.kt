@@ -2,6 +2,9 @@ package com.architect.certviewer.revocation
 
 import com.architect.certviewer.TestPki
 import com.sun.net.httpserver.HttpServer
+import org.bouncycastle.asn1.DERNull
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier
 import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder
 import org.bouncycastle.cert.ocsp.CertificateID
 import org.bouncycastle.cert.ocsp.jcajce.JcaBasicOCSPRespBuilder
@@ -25,9 +28,9 @@ class RevocationCheckerTest {
             lateinit var leaf: java.security.cert.X509Certificate
             server.createContext("/ocsp") { exchange ->
                 exchange.requestBody.use { it.readAllBytes() }
-                val digest = JcaDigestCalculatorProviderBuilder().build().get(CertificateID.HASH_SHA1)
-                val id = CertificateID(digest, JcaX509CertificateHolder(issuer), leaf.serialNumber)
-                val basic = JcaBasicOCSPRespBuilder(issuer.publicKey, digest)
+                val digests = JcaDigestCalculatorProviderBuilder().build()
+                val id = CertificateID(digests.get(AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256, DERNull.INSTANCE)), JcaX509CertificateHolder(issuer), leaf.serialNumber)
+                val basic = JcaBasicOCSPRespBuilder(issuer.publicKey, digests.get(CertificateID.HASH_SHA1))
                     .addResponse(id, null, Date.from(Instant.now().minusSeconds(60)), Date.from(Instant.now().plusSeconds(600)), null)
                     .build(JcaContentSignerBuilder("SHA256withRSA").build(issuerKey.private), null, Date())
                 val body = OCSPRespBuilder().build(OCSPRespBuilder.SUCCESSFUL, basic).encoded
