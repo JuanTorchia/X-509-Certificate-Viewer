@@ -1,5 +1,6 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -191,9 +192,13 @@ intellijPlatform {
     }
 
     pluginVerification {
+        verificationReportsDirectory = layout.buildDirectory.dir(
+            "reports/pluginVerifier/${providers.gradleProperty("verifierIdeVersion").orNull ?: "all"}",
+        )
         ides {
-            create(IntelliJPlatformType.IntellijIdeaUltimate, "2026.1.4")
-            create(IntelliJPlatformType.IntellijIdeaUltimate, "2026.2.2")
+            val requestedVersion = providers.gradleProperty("verifierIdeVersion").orNull
+            val versions = requestedVersion?.let(::listOf) ?: listOf("2026.1.4", "2026.2.2", "2026.3.1")
+            versions.forEach { create(IntelliJPlatformType.IntellijIdeaUltimate, it) }
         }
     }
 
@@ -206,6 +211,16 @@ intellijPlatform {
     publishing {
         token = System.getenv("PUBLISH_TOKEN")
     }
+}
+
+tasks.named<VerifyPluginTask>("verifyPlugin") {
+    // All declared dependencies are bundled with the IDE. Avoid resolving the
+    // IDE's unrelated optional plugins from Marketplace during verification.
+    offline.set(true)
+    val version = providers.gradleProperty("verifierIdeVersion").orNull ?: "all"
+    val isolatedHome = layout.buildDirectory.dir("pluginVerifierHome/$version")
+    doFirst { isolatedHome.get().asFile.mkdirs() }
+    jvmArgs("-Duser.home=${isolatedHome.get().asFile.absolutePath}")
 }
 
 // The maintained LZ4 fork preserves net.jpountz APIs and fixes unpatched legacy advisories.

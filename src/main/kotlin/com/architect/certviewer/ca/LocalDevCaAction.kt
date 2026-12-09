@@ -2,13 +2,15 @@ package com.architect.certviewer.ca
 
 import com.architect.certviewer.rating.RatingPrompt
 import com.architect.certviewer.tools.SelfSignedCertificates
+import com.architect.certviewer.ui.chooseValue
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
@@ -19,7 +21,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermission
-import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 
 class LocalDevCaAction : DumbAwareAction() {
     override fun update(e: AnActionEvent) { e.presentation.isEnabled = e.project != null }
@@ -120,14 +121,20 @@ class LocalDevCaAction : DumbAwareAction() {
         )
         if (confirmed != Messages.YES) return
         runCatching {
-            TerminalToolWindowManager.getInstance(project)
-                .createLocalShellWidget(project.basePath, "CertView CA ${operation.name.lowercase()}", true)
-                .executeCommand(command)
+            val terminal = TerminalToolWindowTabsManager.getInstance(project)
+                .createTabBuilder()
+                .workingDirectory(project.basePath ?: System.getProperty("user.dir"))
+                .tabName("CertView CA ${operation.name.lowercase()}")
+                .requestFocus(true)
+                .deferSessionStartUntilUiShown(true)
+                .createTab()
+                .view
+            terminal.createSendTextBuilder().shouldExecute().send(command)
         }.onFailure { error(project, it) }
     }
 
     private fun open(project: Project, path: Path) {
-        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path)?.let { FileEditorManager.getInstance(project).openFile(it, true) }
+        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path)?.let { OpenFileDescriptor(project, it).navigate(true) }
     }
 
     private inline fun withNewPassword(project: Project, prompt: String, block: (CharArray) -> Unit) {
@@ -140,8 +147,7 @@ class LocalDevCaAction : DumbAwareAction() {
     }
 
     private fun choose(project: Project, title: String, values: List<String>): String? {
-        val index = Messages.showChooseDialog(project, "Choose an operation", title, null, values.toTypedArray(), values.first())
-        return values.getOrNull(index)
+        return chooseValue(project, title, values)
     }
 
     private fun freeBase(directory: Path, desired: String): String = generateSequence(1) { it + 1 }.map { if (it == 1) desired else "$desired-$it" }.first { base ->

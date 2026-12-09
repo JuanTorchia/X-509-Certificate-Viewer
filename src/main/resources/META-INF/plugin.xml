@@ -46,6 +46,14 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.8.1</b></p>
+    <ul>
+      <li>Replace deprecated IntelliJ dialog, terminal and trust-manager APIs while preserving the existing user flows.</li>
+      <li>Open valid certificates with explicit elliptic-curve parameters when the JDK certificate parser rejects them.</li>
+      <li>Inspect valid BER-encoded PKCS#12 containers without reporting them as unreadable.</li>
+      <li>Verify compatibility across IntelliJ IDEA 2026.1, 2026.2 and 2026.3 with an open-ended compatibility descriptor.</li>
+      <li>Exercise 124 pinned public certificate, PKCS#7, CRL, CSR, PKCS#12, JKS, Kubernetes and cert-manager files in CI, including a greater-than-5,000-line performance regression.</li>
+    </ul>
     <p><b>1.8.0</b></p>
     <ul>
       <li>Show the CA/B Forum SC-081 public TLS lifetime schedule, a renew-before date, and Radar/cert-manager warnings for limits and automation.</li>

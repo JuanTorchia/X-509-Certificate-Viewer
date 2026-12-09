@@ -5,11 +5,27 @@ import com.architect.certviewer.asn1.Der
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.bouncycastle.asn1.ASN1EncodableVector
+import org.bouncycastle.asn1.BERSequence
+import org.bouncycastle.asn1.DEROctetString
 import java.nio.file.Files
 import java.security.KeyStore
 import java.util.Base64
 
 class Pkcs12AlgorithmsTest {
+    @Test
+    fun `inspects BER encoded PKCS12 containers`() {
+        val algorithm = Der.sequence(Der.oid("1.2.840.113549.1.12.1.3"), Der.sequence(Der.octetString(ByteArray(8)), Der.integer(java.math.BigInteger.ONE)))
+        val elements = ASN1EncodableVector().apply {
+            add(org.bouncycastle.asn1.ASN1Integer(3))
+            add(DEROctetString(algorithm))
+        }
+        val result = requireNotNull(Pkcs12AlgorithmInspector.inspect(BERSequence(elements).encoded))
+
+        assertTrue(result.encryption.any { it.contains("3DES") })
+        assertTrue(result.legacy)
+    }
+
     @Test
     fun `detects legacy RC2-40 algorithm identifiers`() {
         val algorithm = Der.sequence(Der.oid("1.2.840.113549.1.12.1.6"), Der.sequence(Der.octetString(ByteArray(8)), Der.integer(java.math.BigInteger.ONE)))

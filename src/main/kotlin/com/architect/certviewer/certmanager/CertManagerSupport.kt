@@ -74,7 +74,7 @@ object CertManagerYaml {
     fun resourceAt(element: PsiElement?): CertManagerResource? {
         var current = element
         while (current != null && current !is YAMLDocument) current = current.parent
-        return (current as? YAMLDocument)?.let(::resource)
+        return current?.let(::resource)
     }
 }
 

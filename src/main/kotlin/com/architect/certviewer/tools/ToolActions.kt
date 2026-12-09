@@ -9,7 +9,7 @@ import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
@@ -49,7 +49,7 @@ class ConvertToPemAction : DumbAwareAction() {
             is LoadResult.Failed -> Messages.showErrorDialog(project, result.message, TITLE)
             is LoadResult.Loaded -> {
                 val pem = writeBeside(project, file.parent, file.nameWithoutExtension, "pem", CertificateTools.toPem(result.certificates).toByteArray())
-                FileEditorManager.getInstance(project).openFile(pem, true)
+                OpenFileDescriptor(project, pem).navigate(true)
                 val count = result.certificates.size
                 notify(project, "Wrote $count ${if (count == 1) "certificate" else "certificates"} to ${pem.name}. Private keys are never exported.")
             }
@@ -87,7 +87,7 @@ class GenerateSelfSignedAction : DumbAwareAction() {
             }, "Generating ${request.key.label} key and certificate", false, project)
             val store = writeBeside(project, directory, request.baseName, "p12", pkcs12)
             val pem = writeBeside(project, directory, store.nameWithoutExtension, "pem", CertificateTools.toPem(listOf(certificate)).toByteArray())
-            FileEditorManager.getInstance(project).openFile(pem, true)
+            OpenFileDescriptor(project, pem).navigate(true)
             notify(project, "Wrote ${store.name} (private key and certificate, password protected) and ${pem.name} (certificate only) in ${directory.presentableUrl}.")
         } finally {
             request.password.fill('\u0000')

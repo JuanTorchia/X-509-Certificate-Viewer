@@ -75,7 +75,14 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Fetch pinned public interoperability corpus
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/corpus/fetch.py build/corpus
+
       - name: Build and test
+        env:
+          CERTVIEW_CORPUS_DIR: build/corpus
         run: |
           chmod +x gradlew
           ./gradlew build buildPlugin --no-daemon

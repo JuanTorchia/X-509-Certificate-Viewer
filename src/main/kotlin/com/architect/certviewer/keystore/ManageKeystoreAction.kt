@@ -4,12 +4,13 @@ import com.architect.certviewer.ViewerEditorProvider
 import com.architect.certviewer.tools.CertificateTools
 import com.architect.certviewer.tools.CompareCertificatesDialog
 import com.architect.certviewer.tools.KeyChoice
+import com.architect.certviewer.ui.chooseValue
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
@@ -195,7 +196,7 @@ class ManageKeystoreAction : DumbAwareAction() {
         val exists = Files.exists(target)
         if ((exists || forceConfirmation) && Messages.showYesNoDialog(project, "Replace $target? CertView will create a sibling .bak backup.", "Confirm $operation", null) != Messages.YES) return
         runCatching { KeystoreManager.writeSafely(target, bytes, overwriteConfirmed = exists || forceConfirmation) }
-            .onSuccess { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target)?.let { FileEditorManager.getInstance(project).openFile(it, true) } }
+            .onSuccess { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target)?.let { OpenFileDescriptor(project, it).navigate(true) } }
             .onFailure { error(project, it.message ?: "$operation failed") }
     }
 
@@ -206,9 +207,7 @@ class ManageKeystoreAction : DumbAwareAction() {
     }
 
     private fun choose(project: Project, title: String, values: List<String>): String? {
-        if (values.isEmpty()) return null
-        val index = Messages.showChooseDialog(project, "Choose an operation", title, null, values.toTypedArray(), values.first())
-        return values.getOrNull(index)
+        return chooseValue(project, title, values)
     }
 
     private fun input(project: Project, label: String, initial: String): String? =

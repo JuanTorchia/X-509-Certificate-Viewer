@@ -1,6 +1,7 @@
 package com.architect.certviewer.model
 
 import com.architect.certviewer.X509ParserService
+import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
 import java.security.cert.X509CRL
@@ -61,8 +62,14 @@ object CertificateDocuments {
 
     // generateCertificates reads a single certificate, a sequence of them, or a PKCS#7 SignedData bundle.
     private fun certificates(factory: CertificateFactory, der: ByteArray): List<X509Certificate> =
+        parseCertificates(factory, der)
+            // CertificateFactory is not documented as thread-safe. Create the rare
+            // fallback locally instead of sharing one across IDE background tasks.
+            .ifEmpty { parseCertificates(CertificateFactory.getInstance("X.509", BouncyCastleProvider()), der) }
+            .let { if (it.size > 1) leafFirst(it) else it }
+
+    private fun parseCertificates(factory: CertificateFactory, der: ByteArray): List<X509Certificate> =
         runCatching { factory.generateCertificates(ByteArrayInputStream(der)).filterIsInstance<X509Certificate>() }
-            .map { if (it.size > 1) leafFirst(it) else it }
             .getOrDefault(emptyList())
 
     /** PKCS#7 holds an unordered SET; show it leaf → root when the names form a single path. */
