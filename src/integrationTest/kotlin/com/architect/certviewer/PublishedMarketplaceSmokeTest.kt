@@ -49,6 +49,8 @@ class PublishedMarketplaceSmokeTest {
         require(source in setOf("published", "candidate"))
         val version = if (source == "published") System.getenv("CERTVIEW_MARKETPLACE_VERSION") ?: "1.0.36" else "1.0-SNAPSHOT"
         require(version.matches(Regex("[0-9]+\\.[0-9]+(?:\\.[0-9]+)?(?:-[A-Za-z0-9.]+)?")))
+        val versionParts = version.substringBefore('-').split('.').map(String::toInt)
+        val supportsPemTextTabs = source == "candidate" || versionParts[0] > 1 || (versionParts[0] == 1 && versionParts[1] >= 1)
         val fixtureRoot = Path.of("build/marketplace-verification")
         val names = listOf("certificate.pem", "certificate.der", "chain.pem", "keystore.p12", "keystore.jks", "keystore.jceks")
         names.forEach { fixtureRoot.resolve(it).copyTo(projectDir.resolve(it)) }
@@ -124,8 +126,8 @@ class PublishedMarketplaceSmokeTest {
                     val file = findFile(name, project) ?: error("Missing generated fixture: $name")
                     val manager = service(FileEditorManager::class, project)
                     service(EditorControls::class, project).setSelectedEditor(file, "x509-certificate-viewer")
-                    // Candidate builds add a Text tab for PEM; the published 1.0.36 baseline does not.
-                    val expectedEditors = if (source == "candidate" && name.endsWith(".pem")) 2 else 1
+                    // Text tabs were added in 1.1.0; the workflow can still exercise the 1.0.36 baseline.
+                    val expectedEditors = if (supportsPemTextTabs && name.endsWith(".pem")) 2 else 1
                     assertEquals(expectedEditors, manager.getAllEditors().count { it.getFile().getPath() == file.getPath() }, "Editors for $name")
                     assertEquals(file.getPath(), manager.getCurrentFile().getPath())
                     assertNull(manager.getSelectedTextEditor(), "Certificate viewer must be selected for $name")
