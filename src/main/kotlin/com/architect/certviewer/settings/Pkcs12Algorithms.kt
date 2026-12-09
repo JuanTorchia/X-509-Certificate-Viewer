@@ -2,6 +2,8 @@ package com.architect.certviewer.settings
 
 import com.architect.certviewer.asn1.Der
 import com.architect.certviewer.asn1.DerElement
+import org.bouncycastle.asn1.ASN1Encoding
+import org.bouncycastle.asn1.ASN1InputStream
 
 data class Pkcs12Algorithms(val encryption: List<String>, val mac: String?, val legacy: Boolean)
 
@@ -21,7 +23,14 @@ object Pkcs12AlgorithmInspector {
         "2.16.840.1.101.3.4.2.3" to "SHA-512",
     )
 
-    fun inspect(data: ByteArray): Pkcs12Algorithms? = runCatching {
+    fun inspect(data: ByteArray): Pkcs12Algorithms? = inspectDer(data) ?: runCatching {
+        val canonical = ASN1InputStream(data).use { input ->
+            input.readObject()?.getEncoded(ASN1Encoding.DER) ?: return@runCatching null
+        }
+        inspectDer(canonical)
+    }.getOrNull()
+
+    private fun inspectDer(data: ByteArray): Pkcs12Algorithms? = runCatching {
         val root = Der.parse(data)
         val pfx = root.children()
         val macOid = pfx.getOrNull(2)

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.1 - 2026-12-09
+
+### Fixed
+
+- Replace deprecated IntelliJ dialog, terminal, and trust-manager APIs while preserving the existing user flows.
+- Open valid certificates that encode explicit elliptic-curve parameters by using a bounded Bouncy Castle fallback when the JDK parser rejects them.
+- Inspect BER-encoded PKCS#12 containers without rejecting their valid indefinite-length encoding.
+- Verify compatibility across IntelliJ IDEA 2026.1, 2026.2, and 2026.3 with an open-ended `since-build=261` descriptor.
+
+### Tests
+
+- Run 124 pinned public certificate, PKCS#7, CRL, CSR, PKCS#12, JKS, Kubernetes, and cert-manager files through the parser and linter in CI, including a greater-than-5,000-line performance regression.
+
 ## 1.8.0 - 2026-12-09
 
 ### Added

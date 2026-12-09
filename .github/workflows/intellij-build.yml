@@ -10,6 +10,7 @@ on:
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
+      - 'scripts/corpus/**'
       - '.github/workflows/intellij-build.yml'
       - '.github/workflows/ui-integration.yml'
   pull_request:
@@ -20,6 +21,7 @@ on:
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
+      - 'scripts/corpus/**'
       - '.github/workflows/intellij-build.yml'
       - '.github/workflows/ui-integration.yml'
 
@@ -52,10 +54,20 @@ jobs:
       - name: Disk space after Gradle setup
         run: df -h "$GITHUB_WORKSPACE" "$HOME"
 
+      - name: Fetch pinned public interoperability corpus
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/corpus/fetch.py build/corpus
+
       - name: Build
+        env:
+          CERTVIEW_CORPUS_DIR: build/corpus
         run: |
           chmod +x gradlew
-          ./gradlew build buildPlugin verifyPlugin --no-daemon
+          ./gradlew build buildPlugin --no-daemon
+          for version in 2026.1.4 2026.2.2 2026.3.1; do
+            ./gradlew verifyPlugin --no-daemon -PverifierIdeVersion="$version"
+          done
 
       - name: Disk space after build
         if: always()

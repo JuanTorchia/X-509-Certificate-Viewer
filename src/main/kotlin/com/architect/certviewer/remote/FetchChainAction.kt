@@ -13,7 +13,7 @@ import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.fileChooser.FileChooserFactory
 import com.intellij.openapi.fileChooser.FileSaverDescriptor
-import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.progress.util.ProgressIndicatorUtils
@@ -27,6 +27,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.testFramework.LightVirtualFile
 import com.intellij.ui.components.JBTextField
 import com.intellij.util.net.ssl.CertificateManager
+import com.intellij.util.net.ssl.ConfirmingTrustManager
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
 import java.net.Proxy
@@ -124,7 +125,7 @@ class FetchChainAction : DumbAwareAction() {
 /** Opening, saving and the IDE environment (trust stores, proxy) of fetched chains. */
 object FetchedChains {
     fun open(project: Project, chain: FetchedChain) {
-        FileEditorManager.getInstance(project).openFile(file(chain), true)
+        OpenFileDescriptor(project, file(chain)).navigate(true)
     }
 
     /** A read-only in-memory PEM file that opens in the certificate viewer with the connection report. */
@@ -152,7 +153,11 @@ object FetchedChains {
      */
     fun trustSources(): List<TrustSource> = listOf(
         TrustSource("IDE trust store") { chain, authType ->
-            CertificateManager.getInstance().trustManager.checkServerTrusted(chain, authType, false, false)
+            CertificateManager.getInstance().trustManager.checkServerTrusted(
+                chain,
+                authType,
+                ConfirmingTrustManager.CertificateConfirmationParameters.doNotAskConfirmation(),
+            )
         },
         TrustSource("JDK trust store", jdkTrustManager()),
     )
