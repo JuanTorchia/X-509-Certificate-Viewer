@@ -1,6 +1,7 @@
 package com.architect.certviewer
 
 import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.ASN1ObjectIdentifier
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.CRLReason
@@ -8,6 +9,11 @@ import org.bouncycastle.asn1.x509.Extension
 import org.bouncycastle.asn1.x509.ExtensionsGenerator
 import org.bouncycastle.asn1.x509.GeneralName
 import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x509.AccessDescription
+import org.bouncycastle.asn1.x509.AuthorityInformationAccess
+import org.bouncycastle.asn1.x509.CRLDistPoint
+import org.bouncycastle.asn1.x509.DistributionPoint
+import org.bouncycastle.asn1.x509.DistributionPointName
 import org.bouncycastle.cert.jcajce.JcaX509CRLConverter
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.X509v2CRLBuilder
@@ -51,6 +57,9 @@ object TestPki {
         ca: Boolean = false,
         /** `DNS:name` or `IP:address` entries for the Subject Alternative Name extension. */
         sans: List<String> = emptyList(),
+        ocspUrl: String? = null,
+        crlUrl: String? = null,
+        ctLogged: Boolean = false,
     ): X509Certificate {
         val holder = JcaX509v3CertificateBuilder(
             X500Name("CN=$issuerCn"),
@@ -64,6 +73,12 @@ object TestPki {
             if (sans.isNotEmpty()) {
                 val names = sans.map { if (it.startsWith("IP:")) GeneralName(GeneralName.iPAddress, it.removePrefix("IP:")) else GeneralName(GeneralName.dNSName, it.removePrefix("DNS:")) }
                 addExtension(Extension.subjectAlternativeName, false, GeneralNames(names.toTypedArray()))
+            }
+            if (ocspUrl != null) addExtension(Extension.authorityInfoAccess, false, AuthorityInformationAccess(AccessDescription(AccessDescription.id_ad_ocsp, GeneralName(GeneralName.uniformResourceIdentifier, ocspUrl))))
+            if (ctLogged) addExtension(ASN1ObjectIdentifier("1.3.6.1.4.1.11129.2.4.2"), false, byteArrayOf(0, 0))
+            if (crlUrl != null) {
+                val names = GeneralNames(GeneralName(GeneralName.uniformResourceIdentifier, crlUrl))
+                addExtension(Extension.cRLDistributionPoints, false, CRLDistPoint(arrayOf(DistributionPoint(DistributionPointName(DistributionPointName.FULL_NAME, names), null, null))))
             }
         }.build(signer(issuerKey))
         return JcaX509CertificateConverter().getCertificate(holder)

@@ -18,10 +18,12 @@
     <ul>
       <li>Inspect subject, issuer, serial number, validity dates, key algorithm and size, signature algorithm, and SHA-1/SHA-256 fingerprints.</li>
       <li>A validity banner on every file: expired, expiring within 30 days, or valid with the earliest expiry date.</li>
+      <li>Compare probable public TLS certificate validity with the CA/B Forum SC-081 schedule (398, 200, 100 and 47 days), show a renew-before date, and flag lifetime or automation issues in Certificate Radar and cert-manager resources.</li>
       <li>Open PEM, DER, CRT, CER, P7B and P7C certificate files, CSRs and CRLs in a dedicated viewer, with an ASN.1 structure view.</li>
-      <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; tick Remember password to keep it in the IDE password safe.</li>
+      <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; legacy PKCS#12 files show RC2-40, 3DES and SHA-1 MAC algorithms plus OpenSSL 3 migration commands.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
       <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand.</li>
+      <li>Check revocation only when requested: authenticated OCSP is preferred when advertised, otherwise CertView verifies a CRL distribution point. Viewer and Radar checks use timeouts and a short-lived cache.</li>
       <li>Remote Hosts Radar: keep commented host:port, optional SNI and label entries in certview-hosts.yaml, validate the file in the editor, then scan with a four-connection limit and 10-second timeout. The urgency-sorted table reports subject, issuer, days left, expiry, hostname, chain, self-signed and weak-key problems.</li>
       <li>Tools | CertView: convert keystore, DER and PKCS#7 certificates to PEM, generate a self-signed certificate with DNS names (PKCS#12 + PEM), and compare two certificates field by field.</li>
       <li>Create and manage JKS/PKCS#12 keystores for free: import/export entries, rename/delete aliases, change passwords, convert formats, generate a key with a self-signed certificate or CSR, and compare entries. Confirmed overwrites always create a .bak backup.</li>
@@ -31,11 +33,11 @@
       <li>Validate cert-manager Certificate, Issuer, ClusterIssuer and CertificateRequest resources in YAML and Helm with official-CRD completion and hover, issuance previews, and project diagnostics for references, TLS hosts, renewal, keys, rotation, ACME solvers and CA Secrets.</li>
     </ul>
     <br/>
-    Files are inspected offline. Network access is limited to TLS handshakes started by Fetch Certificate Chain from Host or Remote Hosts Radar.
+    Files are inspected offline. Network access is limited to TLS handshakes started by Fetch Certificate Chain from Host or Remote Hosts Radar, and OCSP/CRL requests explicitly started with Check Revocation.
     Individual fetches can honour the IDE proxy; radar scans are direct. Neither feature sends application-protocol data.
     <br/><br/>
     This is a local inspection and keystore-management tool. It does not replace certificate path validation,
-    revocation checks, WebPKI policy validation, or organizational PKI review.
+    certificate path validation, WebPKI policy validation, or organizational PKI review.
     <br/><br/>
     Guides and product page: <a href="https://gmmhub.net/products/certview-jetbrains?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-product">gmmhub.net</a>.
     Also available for <a href="https://gmmhub.net/products/certview-vscode?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-product">VS Code</a>.
@@ -44,6 +46,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.8.0</b></p>
+    <ul>
+      <li>Show the CA/B Forum SC-081 public TLS lifetime schedule, a renew-before date, and Radar/cert-manager warnings for limits and automation.</li>
+      <li>Open legacy RC2-40/3DES/SHA-1 PKCS#12 files, display their PBE/MAC algorithms, and explain OpenSSL 3 migration with <code>-legacy</code>.</li>
+      <li>Check revocation on explicit request with authenticated OCSP or signed CRLs, seven-second timeouts and a short-lived cache, in the viewer and Certificate Radar.</li>
+    </ul>
     <p><b>1.7.0</b></p>
     <ul>
       <li>Remote Hosts Radar reads <code>certview-hosts.yaml</code>, including comments, shorthand host:port entries and optional SNI and labels. The YAML inspection flags invalid entries before a scan.</li>

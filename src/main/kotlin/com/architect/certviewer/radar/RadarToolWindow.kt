@@ -57,7 +57,7 @@ class RadarPanel(private val project: Project) : JPanel(BorderLayout()), com.int
             }
         })
 
-        val actions = DefaultActionGroup(RescanAction(), SettingsAction())
+        val actions = DefaultActionGroup(RescanAction(), RevocationAction(), SettingsAction())
         ActionManager.getInstance().getAction(FETCH_CHAIN_ACTION)?.let(actions::add)
         val toolbar = ActionManager.getInstance().createActionToolbar("CertificateRadar", actions, false)
         toolbar.targetComponent = this
@@ -115,6 +115,19 @@ class RadarPanel(private val project: Project) : JPanel(BorderLayout()), com.int
         override fun actionPerformed(e: AnActionEvent) {
             ShowSettingsUtil.getInstance().showSettingsDialog(project, CertViewConfigurable::class.java)
         }
+    }
+
+    private inner class RevocationAction : DumbAwareAction("Check Revocation", "Explicitly contact OCSP responders or download CRLs for workspace certificates", AllIcons.General.Web) {
+        override fun actionPerformed(e: AnActionEvent) {
+            status.text = "Checking revocation (network)…"
+            CertificateRadar.getInstance(project).scan(checkRevocation = true)
+        }
+
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = !CertificateRadar.getInstance(project).isRunning
+        }
+
+        override fun getActionUpdateThread() = ActionUpdateThread.BGT
     }
 
     private class SeverityRenderer : DefaultTableCellRenderer() {

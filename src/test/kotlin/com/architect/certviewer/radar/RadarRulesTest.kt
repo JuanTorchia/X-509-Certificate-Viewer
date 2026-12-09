@@ -35,6 +35,23 @@ class RadarRulesTest {
     }
 
     @Test
+    fun reportsSc081LifetimeAndAutomation() {
+        fun publicTls(days: Long) = TestPki.certificate(
+            "public.example.test",
+            notBefore = Instant.parse("2026-06-01T00:00:00Z"),
+            notAfter = Instant.parse("2026-06-01T00:00:00Z").plus(Duration.ofDays(days)),
+            issuerCn = "Public CA",
+            issuerKey = caKey,
+            sans = listOf("DNS:public.example.test"),
+            ctLogged = true,
+        )
+
+        assertEquals(listOf(RadarKind.LIFETIME_LIMIT), kinds(RadarRules.analyze(listOf(publicTls(201)), null, now, 30)))
+        assertEquals(listOf(RadarKind.AUTOMATION), kinds(RadarRules.analyze(listOf(publicTls(80)), null, now, 30)))
+        assertTrue(RadarRules.analyze(listOf(publicTls(47)), null, now, 30).isEmpty())
+    }
+
+    @Test
     fun reportsSelfSignedLeavesButNotRootCas() {
         val leaf = TestPki.certificate("self.example.test", notBefore = now.minus(Duration.ofDays(1)), notAfter = now.plus(Duration.ofDays(365)))
         val root = TestPki.certificate("Root CA", notBefore = now.minus(Duration.ofDays(1)), notAfter = now.plus(Duration.ofDays(3650)), ca = true)

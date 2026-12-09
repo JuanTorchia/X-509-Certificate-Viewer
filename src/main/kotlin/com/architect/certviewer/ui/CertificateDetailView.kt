@@ -10,11 +10,14 @@ import com.architect.certviewer.model.Validity
 import com.architect.certviewer.model.ValidityLevel
 import com.architect.certviewer.model.ValiditySummary
 import com.architect.certviewer.settings.CertViewSettings
+import com.architect.certviewer.settings.Pkcs12Algorithms
 import com.architect.certviewer.bundle.BundleFinding
 import com.architect.certviewer.bundle.BundleSeverity
 import com.architect.certviewer.remote.FetchedChain
 import com.architect.certviewer.remote.FetchedChainReport
 import com.architect.certviewer.remote.ReportStatus
+import com.architect.certviewer.revocation.RevocationResult
+import com.architect.certviewer.revocation.RevocationStatus
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.application.ApplicationManager
@@ -112,6 +115,9 @@ class CertificateDetailView {
         onForgetPassword: (() -> Unit)? = null,
         connection: FetchedChain? = null,
         onSavePem: (() -> Unit)? = null,
+        keystoreAlgorithms: Pkcs12Algorithms? = null,
+        revocation: List<RevocationResult>? = null,
+        onCheckRevocation: (() -> Unit)? = null,
     ) {
         val banners = mutableListOf<() -> JComponent>()
         if (connection != null) banners += { createConnectionBanner(connection, onSavePem) }
@@ -122,7 +128,13 @@ class CertificateDetailView {
                 linkRow("The keystore password is remembered in the IDE password safe.", "Forget password", onForgetPassword)
             }
         }
-        showPage("Certificate Analysis", banners, connectCards = true, certs.mapIndexed { index, cert -> { createCertificateCard(cert, index == 0) } })
+        if (keystoreAlgorithms != null) banners += { createPkcs12Banner(keystoreAlgorithms) }
+        if (revocation == null && onCheckRevocation != null) {
+            banners += { linkRow("Revocation status is not checked automatically. This sends certificate identifiers or downloads a CRL.", "Check revocation status", onCheckRevocation) }
+        } else if (revocation != null) {
+            banners += { createRevocationBanner(revocation) }
+        }
+        showPage("Certificate Analysis", banners, connectCards = true, certs.mapIndexed { index, cert -> { createCertificateCard(cert, index == 0, revocation?.getOrNull(index)) } })
     }
 
     fun displayRequests(requests: List<CertificateRequest>) {
@@ -217,6 +229,34 @@ class CertificateDetailView {
         return bannerOf(JBColor(Color(240, 244, 250), Color(45, 50, 58)), row)
     }
 
+    private fun createPkcs12Banner(algorithms: Pkcs12Algorithms): JPanel {
+        val rows = JPanel(VerticalLayout(6)).apply { isOpaque = false }
+        rows.add(JBLabel("PKCS#12 encryption: ${algorithms.encryption.joinToString().ifEmpty { "unencrypted certificate bags" }}"))
+        rows.add(JBLabel("Integrity MAC: ${algorithms.mac ?: "not present"}"))
+        if (algorithms.legacy) {
+            rows.add(JBLabel("<html>Legacy RC2-40/3DES/SHA-1 is readable by CertView. OpenSSL 3 may report <code>error:0308010C unsupported</code>.</html>"))
+            rows.add(createCopyableLabel("openssl pkcs12 -legacy -in legacy.p12 -out bundle.pem -nodes"))
+            rows.add(createCopyableLabel("openssl pkcs12 -export -in bundle.pem -out modern.p12 -name migrated -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg SHA256"))
+            rows.add(JBLabel("bundle.pem contains an unencrypted private key; protect and remove it after re-encoding.").apply { foreground = JBColor.ORANGE })
+        }
+        return bannerOf(JBColor(Color(240, 244, 250), Color(45, 50, 58)), rows)
+    }
+
+    private fun createRevocationBanner(results: List<RevocationResult>): JPanel {
+        val rows = JPanel(VerticalLayout(6)).apply { isOpaque = false }
+        rows.add(JBLabel("Revocation status (explicit network check)").apply { font = font.deriveFont(Font.BOLD) })
+        results.forEachIndexed { index, item ->
+            val icon = when (item.status) {
+                RevocationStatus.GOOD -> AllIcons.General.InspectionsOK
+                RevocationStatus.REVOKED -> AllIcons.General.Error
+                RevocationStatus.UNKNOWN -> AllIcons.General.Warning
+            }
+            rows.add(JBLabel("Certificate ${index + 1}: ${item.status} via ${item.method} — ${item.detail}", icon, SwingConstants.LEADING))
+        }
+        val background = if (results.any { it.status == RevocationStatus.REVOKED }) JBColor(Color(255, 235, 235), Color(70, 40, 40)) else JBColor(Color(240, 244, 250), Color(45, 50, 58))
+        return bannerOf(background, rows)
+    }
+
     private fun bannerOf(background: Color, body: JComponent): JPanel {
         val banner = RoundedPanel(12)
         banner.background = background
@@ -289,8 +329,12 @@ class CertificateDetailView {
         return bannerOf(JBColor(Color(255, 248, 230), Color(58, 52, 38)), rows)
     }
 
-    private fun createCertificateCard(cert: X509Certificate, isLeaf: Boolean): JPanel {
-        val rows = CertificateFields.of(cert)
+    private fun createCertificateCard(cert: X509Certificate, isLeaf: Boolean, revocation: RevocationResult? = null): JPanel {
+        val rows = CertificateFields.of(cert).toMutableList()
+        revocation?.let {
+            rows += "Revocation" to "${it.status} via ${it.method}: ${it.detail}"
+            rows += "Revocation Checked" to Validity.date(it.checkedAt)
+        }
         val status = getStatusInfo(cert)
         return createCard(
             if (isLeaf) "Main Certificate" else "Issuer Certificate",

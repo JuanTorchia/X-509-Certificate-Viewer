@@ -8,7 +8,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import java.security.cert.X509Certificate
 
 sealed interface KeystoreResult {
-    class Opened(val certificates: List<X509Certificate>, val remembered: Boolean) : KeystoreResult
+    class Opened(val certificates: List<X509Certificate>, val remembered: Boolean, val algorithms: Pkcs12Algorithms? = null) : KeystoreResult
     object Cancelled : KeystoreResult
     object WrongPassword : KeystoreResult
 }
@@ -27,7 +27,8 @@ object KeystoreOpener {
         }
 
         // Some stores open without a password.
-        (tryParse(null) ?: tryParse(CharArray(0)))?.let { return KeystoreResult.Opened(it, remembered = false) }
+        val algorithms = if (type == "PKCS12") Pkcs12AlgorithmInspector.inspect(content) else null
+        (tryParse(null) ?: tryParse(CharArray(0)))?.let { return KeystoreResult.Opened(it, remembered = false, algorithms) }
 
         KeystorePasswords.get(file)?.let { stored ->
             val certs = try {
@@ -35,7 +36,7 @@ object KeystoreOpener {
             } finally {
                 stored.fill('\u0000')
             }
-            if (certs != null) return KeystoreResult.Opened(certs, remembered = true)
+            if (certs != null) return KeystoreResult.Opened(certs, remembered = true, algorithms)
             // The keystore changed its password: drop the stale entry and ask again.
             KeystorePasswords.forget(file)
         }
@@ -54,7 +55,7 @@ object KeystoreOpener {
         return try {
             val certs = tryParse(entered) ?: return KeystoreResult.WrongPassword
             if (remember) KeystorePasswords.remember(file, entered)
-            KeystoreResult.Opened(certs, remembered = remember)
+            KeystoreResult.Opened(certs, remembered = remember, algorithms)
         } finally {
             entered.fill('\u0000')
         }

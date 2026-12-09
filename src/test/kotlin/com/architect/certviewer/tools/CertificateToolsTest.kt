@@ -32,7 +32,7 @@ class CertificateToolsTest : BasePlatformTestCase() {
 
         val changed = CertificateTools.compare(old, renewed).filter { it.differs }.map { it.field }
 
-        assertEquals(listOf("Serial", "Not Before", "Not After", "SHA-256", "SHA-1"), changed)
+        assertEquals(listOf("Serial", "Not Before", "Not After", "Renew Before", "SHA-256", "SHA-1"), changed)
     }
 
     fun testDnsNamesAcceptCommasSpacesAndNewLines() {

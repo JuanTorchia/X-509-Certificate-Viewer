@@ -26,8 +26,10 @@ banner on every file. It prompts for keystore passwords when required and can
 remember them in the IDE password safe on request.
 
 The Certificate Radar tool window scans the whole project for expired and
-expiring certificates, weak keys, self-signed certificates and chains in the
-wrong order. Remote Hosts Radar reads `certview-hosts.yaml`; its urgency-sorted
+expiring certificates, SC-081 lifetime limits and automation needs, weak keys,
+self-signed certificates and chains in the wrong order. Its explicit Check
+Revocation action uses authenticated OCSP or a signed CRL with timeouts and a
+short-lived cache. Remote Hosts Radar reads `certview-hosts.yaml`; its urgency-sorted
 table reports subject, issuer, days to expiry, hostname and chain problems for
 workspace TLS endpoints. Manifest diagnostics run in the editor; scans use at
 most four direct TLS handshakes, time out after 10 seconds and send no
@@ -40,8 +42,9 @@ self-signed certificates, compares two certificates field by field and fetches
 the certificate chain a TLS server sends, with trust store and hostname checks.
 Everything is free.
 
-This is a local inspection and keystore-management tool. It does not replace certificate path validation,
-revocation checks, WebPKI policy validation, FIPS review, or organizational PKI
+This is a local inspection and keystore-management tool. Its point-in-time
+revocation and SC-081 findings do not replace certificate path validation,
+WebPKI policy validation, FIPS review, or organizational PKI
 policy decisions.
 
 ## Getting Started
@@ -60,7 +63,7 @@ policy decisions.
   PKCS#12, JKS, and JCEKS, and recognises certificates in .txt and .key files.
 - Avoids terminal dump workflows when a developer only needs quick metadata
   inspection.
-- Explicitly scoped as an inspection aid, not a certificate trust or revocation
+- Explicitly scoped as an inspection aid, not a certificate trust or path
   validation engine.
 
 ## Marketplace Feature Bullets
@@ -68,13 +71,15 @@ policy decisions.
 - Open PEM, DER, CRT, CER, P7B, CSR and CRL files from the Project view, with
   a validity banner and an ASN.1 view.
 - Certificate Radar: project-wide scan for expired, expiring, weak, self-signed
-  and misordered certificates, on project open and on demand.
+  and misordered certificates plus SC-081 lifetime issues, on project open and
+  on demand; revocation checks are a separate opt-in network action.
 - Tools: convert to PEM, generate a self-signed certificate (PKCS#12 + PEM),
   compare two certificates.
 - Fetch the certificate chain a TLS server sends (host[:port], optional SNI),
   with trust store and hostname checks, and save it as PEM.
 - Inspect PKCS#12, JKS, and JCEKS keystores used by Java services and
-  integrations.
+  integrations, including visible legacy RC2-40/3DES/SHA-1 algorithm warnings
+  and OpenSSL 3 migration commands.
 - Review subject, issuer, serial number, validity dates, and common certificate
   fields in a native IntelliJ editor tab.
 - Prompt for keystore passwords when protected stores require them, and

@@ -11,6 +11,7 @@ import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystorePasswords
 import com.architect.certviewer.settings.KeystoreResult
 import com.architect.certviewer.ui.CertificateDetailView
+import com.architect.certviewer.revocation.RevocationChecker
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.command.WriteCommandAction
@@ -155,13 +156,24 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
                 val review = if (content.firstOrNull() == 0x30.toByte()) null else reviewBundle(String(content, Charsets.UTF_8))
                 // A fetched chain lives in a read-only in-memory file: it can be saved, not reordered in place.
                 val fetched = file.getUserData(FetchedChainReport.KEY)
-                view.displayCertificates(
-                    document.certificates,
-                    review?.findings.orEmpty(),
-                    review?.reorderedText?.takeIf { file.isWritable }?.let { ::reorderChain },
-                    connection = fetched,
-                    onSavePem = fetched?.let { { FetchedChains.saveAsPem(project, file) } },
-                )
+                lateinit var show: (List<com.architect.certviewer.revocation.RevocationResult>?) -> Unit
+                show = { revocation ->
+                    view.displayCertificates(
+                        document.certificates,
+                        review?.findings.orEmpty(),
+                        review?.reorderedText?.takeIf { file.isWritable }?.let { ::reorderChain },
+                        connection = fetched,
+                        onSavePem = fetched?.let { { FetchedChains.saveAsPem(project, file) } },
+                        revocation = revocation,
+                        onCheckRevocation = {
+                            ApplicationManager.getApplication().executeOnPooledThread {
+                                val results = RevocationChecker.checkChain(document.certificates)
+                                ApplicationManager.getApplication().invokeLater { if (!disposed) show(results) }
+                            }
+                        },
+                    )
+                }
+                show(null)
             }
             is CertificateDocument.Requests -> view.displayRequests(document.requests)
             is CertificateDocument.RevocationLists -> view.displayRevocationLists(document.crls)
@@ -175,14 +187,29 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
 
     private fun loadKeystore(content: ByteArray, keystoreType: String) {
         when (val result = KeystoreOpener.open(file, content, keystoreType, prompt = !disposed)) {
-            is KeystoreResult.Opened -> showKeystore(result.certificates, result.remembered)
+            is KeystoreResult.Opened -> showKeystore(result.certificates, result.remembered, result.algorithms)
             KeystoreResult.Cancelled -> view.displayError("Input cancelled by user")
             KeystoreResult.WrongPassword -> view.displayError("Wrong password or invalid Keystore ($keystoreType) file")
         }
     }
 
-    private fun showKeystore(certs: List<X509Certificate>, remembered: Boolean) {
-        view.displayCertificates(certs, onForgetPassword = if (remembered) ::forgetPassword else null)
+    private fun showKeystore(certs: List<X509Certificate>, remembered: Boolean, algorithms: com.architect.certviewer.settings.Pkcs12Algorithms?) {
+        lateinit var show: (List<com.architect.certviewer.revocation.RevocationResult>?) -> Unit
+        show = { revocation ->
+            view.displayCertificates(
+                certs,
+                onForgetPassword = if (remembered) ::forgetPassword else null,
+                keystoreAlgorithms = algorithms,
+                revocation = revocation,
+                onCheckRevocation = {
+                    ApplicationManager.getApplication().executeOnPooledThread {
+                        val results = RevocationChecker.checkChain(certs)
+                        ApplicationManager.getApplication().invokeLater { if (!disposed) show(results) }
+                    }
+                },
+            )
+        }
+        show(null)
         onSuccessfulView()
     }
 
