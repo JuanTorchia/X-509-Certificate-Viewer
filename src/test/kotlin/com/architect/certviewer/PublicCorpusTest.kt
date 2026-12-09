@@ -8,7 +8,6 @@ import com.architect.certviewer.radar.RadarRules
 import com.architect.certviewer.settings.Pkcs12AlgorithmInspector
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.jetbrains.yaml.psi.YAMLFile
-import org.junit.Assume.assumeTrue
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
@@ -19,8 +18,7 @@ import kotlin.system.measureTimeMillis
 
 class PublicCorpusTest : BasePlatformTestCase() {
     fun testPinnedPublicCorpusParsesWithoutUnhandledExceptions() {
-        val configured = System.getenv("CERTVIEW_CORPUS_DIR")
-        assumeTrue("CERTVIEW_CORPUS_DIR is not configured", !configured.isNullOrBlank())
+        val configured = System.getenv("CERTVIEW_CORPUS_DIR")?.takeIf(String::isNotBlank) ?: return
         val root = Path.of(configured).toAbsolutePath().normalize()
         val rows = root.resolve("index.tsv").readLines().drop(1).filter(String::isNotBlank)
         assertTrue("Unexpected corpus size: ${rows.size}", rows.size in 50..200)
@@ -77,8 +75,7 @@ class PublicCorpusTest : BasePlatformTestCase() {
     }
 
     fun testCertManagerParsingAndLintingStayBelowOneSecondBeyondFiveThousandLines() {
-        val configured = System.getenv("CERTVIEW_CORPUS_DIR")
-        assumeTrue("CERTVIEW_CORPUS_DIR is not configured", !configured.isNullOrBlank())
+        val configured = System.getenv("CERTVIEW_CORPUS_DIR")?.takeIf(String::isNotBlank) ?: return
         val root = Path.of(configured).toAbsolutePath().normalize()
         val yamlFiles = root.resolve("index.tsv").readLines().drop(1)
             .filter(String::isNotBlank)
