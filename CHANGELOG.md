@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.3 - 2026-12-09
+
+### Fixed
+
+- Stabilize the release UI smoke test by activating one matching toggle per
+  retry instead of opening and immediately closing duplicate controls.
+- Retain IDE logs, screenshots, UI hierarchy, and test reports when release
+  candidate validation fails before publication.
+
 ## 1.8.2 - 2026-12-09
 
 ### Documentation

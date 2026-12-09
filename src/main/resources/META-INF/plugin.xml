@@ -49,6 +49,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.8.3</b></p>
+    <ul>
+      <li>Stabilize the signed release validation flow after an IDE smoke-test toggle could open and immediately close when the UI exposed duplicate matches.</li>
+      <li>Retain IDE diagnostics when release candidate validation fails before Marketplace publication.</li>
+    </ul>
     <p><b>1.8.2</b></p>
     <ul>
       <li>Add safe, documented PEM, cert-manager, remote-host, and keystore examples whose expected diagnostics are asserted in CI.</li>

@@ -175,15 +175,14 @@ class MarketplaceSandboxSmokeTest {
     }
 
     // The viewer can re-render right after it first appears (the Text tab's document loading), leaving a found
-    // component detached. Press every current match on the EDT, without robot mouse events that can land on a
-    // re-laid-out component, until the expected state shows.
+    // component detached. Press one current match per attempt on the EDT, without robot mouse events that can land
+    // on a re-laid-out component. Pressing every duplicate match can toggle the same action open and closed again.
     private fun pressUntil(uiRobot: UiRobot, text: String, what: String, done: () -> Boolean) {
         waitUntil(60_000, what) {
             done() || run {
-                uiRobot.xx { byVisibleText(text) }.list().forEach { link ->
+                uiRobot.xx { byVisibleText(text) }.list().firstOrNull()?.let { link ->
                     link.driver.withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) { cast(link.component, AbstractButtonRef::class).doClick() }
                 }
-                // A toggle pressed twice closes again, so give a slow runner time to show the result.
                 val settled = System.currentTimeMillis() + 10_000
                 while (!done() && System.currentTimeMillis() < settled) Thread.sleep(500)
                 done()

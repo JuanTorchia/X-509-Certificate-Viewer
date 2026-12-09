@@ -57,6 +57,20 @@ jobs:
             ./gradlew verifyPlugin --no-daemon --stacktrace -PpluginVersion=$PLUGIN_VERSION -PverifierIdeVersion="$version"
           done
 
+      - name: Retain failed release candidate diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-candidate-diagnostics
+          path: |
+            build/reports/tests/integrationTest/**
+            build/test-results/integrationTest/**
+            out/ide-tests/tests/**/idea.log
+            out/ide-tests/tests/**/log/screenshots/**
+            out/ide-tests/tests/**/log/ui-hierarchy/**
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Publish plugin
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
