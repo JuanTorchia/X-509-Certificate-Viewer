@@ -1,0 +1,30 @@
+name: Question
+description: Ask for help using or contributing to CertView.
+title: "[Question]: "
+labels: ["question", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Usage questions work best in [GitHub Discussions](https://github.com/JuanTorchia/X-509-Certificate-Viewer/discussions/categories/q-a), where answers remain discoverable. Continue here only when a concrete repository issue is involved.
+  - type: input
+    id: version
+    attributes:
+      label: CertView version
+      placeholder: "For example, 1.8.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: IDE and operating system
+      placeholder: "IntelliJ IDEA 2026.2.2 on Ubuntu 26.04"
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Include the goal, what you tried, and sanitized sample configuration when relevant.
+    validations:
+      required: true

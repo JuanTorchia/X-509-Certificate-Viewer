@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.2 - 2026-12-09
+
+### Documentation
+
+- Add an install-channel matrix, settings reference, compatibility table, FAQ,
+  and feature-linked examples to the project README.
+- Add safe PEM, cert-manager, Remote Hosts Radar, and keystore examples that CI
+  validates against the documented diagnostics.
+- Add the Contributor Covenant, a question issue form routed to Discussions,
+  and complete bug-report environment and sample fields.
+- Align Marketplace support/install links and add approval-ready external
+  diffusion drafts without publishing them.
+
 ## 1.8.1 - 2026-12-09
 
 ### Fixed

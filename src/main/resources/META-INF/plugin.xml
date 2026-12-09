@@ -37,15 +37,24 @@
     Individual fetches can honour the IDE proxy; radar scans are direct. Neither feature sends application-protocol data.
     <br/><br/>
     This is a local inspection and keystore-management tool. It does not replace certificate path validation,
-    certificate path validation, WebPKI policy validation, or organizational PKI review.
+    WebPKI policy validation, or organizational PKI review.
     <br/><br/>
     Guides and product page: <a href="https://gmmhub.net/products/certview-jetbrains?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-product">gmmhub.net</a>.
-    Also available for <a href="https://gmmhub.net/products/certview-vscode?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-product">VS Code</a>.
+    Also available from the <a href="https://marketplace.visualstudio.com/items?itemName=gmm.certview">VS Code Marketplace</a>
+    and <a href="https://open-vsx.org/extension/gmm/certview">Open VSX</a>.
+    Questions: <a href="https://github.com/JuanTorchia/X-509-Certificate-Viewer/discussions/categories/q-a">GitHub Discussions</a>.
+    Bugs: <a href="https://github.com/JuanTorchia/X-509-Certificate-Viewer/issues/new?template=bug_report.yml">issue tracker</a>.
     <br/><br/>
     Need help with this in your team's workflow? See how to <a href="https://gmmhub.net/work-with-gmm?utm_source=jetbrains-marketplace&amp;utm_medium=listing&amp;utm_campaign=listing-links-202611&amp;utm_content=certview-jetbrains-work">work with GMM</a>.
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.8.2</b></p>
+    <ul>
+      <li>Add safe, documented PEM, cert-manager, remote-host, and keystore examples whose expected diagnostics are asserted in CI.</li>
+      <li>Document every install channel, configuration control, compatibility baseline, and common troubleshooting path.</li>
+      <li>Align Marketplace support links with GitHub Discussions, the issue tracker, the VS Code Marketplace, and Open VSX.</li>
+    </ul>
     <p><b>1.8.1</b></p>
     <ul>
       <li>Replace deprecated IntelliJ dialog, terminal and trust-manager APIs while preserving the existing user flows.</li>

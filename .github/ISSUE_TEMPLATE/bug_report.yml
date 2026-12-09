@@ -14,6 +14,13 @@ body:
     validations:
       required: true
   - type: input
+    id: version
+    attributes:
+      label: CertView version
+      placeholder: "For example, 1.8.1"
+    validations:
+      required: true
+  - type: input
     id: format
     attributes:
       label: Certificate or keystore format
@@ -46,3 +53,10 @@ body:
     attributes:
       label: Environment
       placeholder: "IDE version, OS, Java version, plugin version"
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sanitized sample or configuration
+      description: Attach generated data or the smallest sanitized configuration that reproduces the problem. Never attach private keys or customer certificates.
