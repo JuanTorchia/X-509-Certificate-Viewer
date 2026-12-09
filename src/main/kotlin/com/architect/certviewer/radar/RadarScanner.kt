@@ -5,6 +5,9 @@ import com.architect.certviewer.model.CertificateDocument
 import com.architect.certviewer.model.CertificateDocuments
 import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystoreResult
+import com.architect.certviewer.revocation.RevocationChecker
+import com.architect.certviewer.revocation.RevocationStatus
+import com.architect.certviewer.model.Validity
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
@@ -30,7 +33,7 @@ data class RadarReport(
 }
 
 /** Finds certificate files and keystores in project content (excluded folders and libraries are skipped) and runs [RadarRules]. */
-class RadarScanner(private val project: Project, private val expiringDays: Int, exclusions: List<String>) {
+class RadarScanner(private val project: Project, private val expiringDays: Int, exclusions: List<String>, private val checkRevocation: Boolean = false) {
     private val matchers = exclusions.map(String::trim).filter(String::isNotEmpty).map { FileSystems.getDefault().getPathMatcher("glob:$it") }
 
     fun scan(indicator: ProgressIndicator): RadarReport {
@@ -72,11 +75,24 @@ class RadarScanner(private val project: Project, private val expiringDays: Int, 
         if (keystoreType != null) {
             val certificates = (KeystoreOpener.open(file, content, keystoreType, prompt = false) as? KeystoreResult.Opened)?.certificates
                 ?: return listOf(RadarIssue(RadarKind.LOCKED_KEYSTORE, "", "Password protected: open it and tick Remember password to include it in the Radar"))
-            return RadarRules.analyze(certificates, null, now, expiringDays)
+            return RadarRules.analyze(certificates, null, now, expiringDays) + revocation(certificates)
         }
         val document = CertificateDocuments.parse(content) as? CertificateDocument.Certificates ?: return emptyList()
         val pemText = if (content.firstOrNull() == 0x30.toByte()) null else String(content, Charsets.UTF_8)
-        return RadarRules.analyze(document.certificates, pemText, now, expiringDays)
+        return RadarRules.analyze(document.certificates, pemText, now, expiringDays) + revocation(document.certificates)
+    }
+
+    private fun revocation(certificates: List<java.security.cert.X509Certificate>): List<RadarIssue> {
+        if (!checkRevocation) return emptyList()
+        return RevocationChecker.checkChain(certificates).mapIndexed { index, checked ->
+            val certificate = certificates[index]
+            val kind = when (checked.status) {
+                RevocationStatus.REVOKED -> RadarKind.REVOKED
+                RevocationStatus.GOOD -> RadarKind.REVOCATION_GOOD
+                RevocationStatus.UNKNOWN -> RadarKind.REVOCATION_UNKNOWN
+            }
+            RadarIssue(kind, Validity.label(certificate), "${checked.method}: ${checked.status} — ${checked.detail}", certificate.notAfter.toInstant())
+        }
     }
 
     private fun relativePath(file: VirtualFile): String =

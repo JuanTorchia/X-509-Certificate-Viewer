@@ -3,6 +3,7 @@ package com.architect.certviewer.radar
 import com.architect.certviewer.bundle.BundleFindingCode
 import com.architect.certviewer.bundle.PemBundleReview
 import com.architect.certviewer.model.PublicKeys
+import com.architect.certviewer.model.PublicTlsLifetimes
 import com.architect.certviewer.model.Validity
 import java.security.cert.X509Certificate
 import java.security.interfaces.DSAPublicKey
@@ -20,6 +21,11 @@ enum class RadarKind(val severity: RadarSeverity, val title: String) {
     CHAIN_ORDER(RadarSeverity.WARNING, "Chain out of order"),
     SELF_SIGNED(RadarSeverity.INFO, "Self-signed"),
     LOCKED_KEYSTORE(RadarSeverity.INFO, "Keystore not scanned"),
+    LIFETIME_LIMIT(RadarSeverity.ERROR, "SC-081 lifetime"),
+    AUTOMATION(RadarSeverity.WARNING, "Renewal automation"),
+    REVOKED(RadarSeverity.ERROR, "Revoked"),
+    REVOCATION_UNKNOWN(RadarSeverity.WARNING, "Revocation unknown"),
+    REVOCATION_GOOD(RadarSeverity.INFO, "Revocation good"),
 }
 
 /** One problem in one file. [certificate] is the certificate's label, empty for file-level findings. */
@@ -44,6 +50,23 @@ object RadarRules {
                     issues += RadarIssue(RadarKind.EXPIRING, label, "Expires on ${Validity.date(notAfter)} (in $daysLeft days)", notAfter)
             }
             weakKey(cert)?.let { issues += RadarIssue(RadarKind.WEAK_KEY, label, it, notAfter) }
+            val lifetime = PublicTlsLifetimes.analyze(cert)
+            if (lifetime.publicWebPki && !lifetime.compliant) {
+                issues += RadarIssue(
+                    RadarKind.LIFETIME_LIMIT,
+                    label,
+                    "${lifetime.validityDays}-day public TLS certificate exceeds the ${lifetime.maximumDays}-day SC-081 maximum",
+                    notAfter,
+                )
+            } else if (lifetime.publicWebPki && lifetime.nextReduction?.let { lifetime.validityDays > it.maximumDays } == true) {
+                val reduction = requireNotNull(lifetime.nextReduction)
+                issues += RadarIssue(
+                    RadarKind.AUTOMATION,
+                    label,
+                    "${lifetime.validityDays}-day lifetime will exceed the ${reduction.maximumDays}-day public TLS maximum from ${Validity.date(reduction.effective)}; automate renewal",
+                    notAfter,
+                )
+            }
             // A root CA is self-signed by design; only an end-entity certificate signing itself is worth a look.
             if (cert.basicConstraints < 0 && isSelfSigned(cert)) {
                 issues += RadarIssue(RadarKind.SELF_SIGNED, label, "Self-signed end-entity certificate: clients will not trust it without pinning", notAfter)

@@ -34,10 +34,12 @@ Use it when you need to quickly inspect:
 - PKCS#12 keystores used by Java services and integrations
 - JKS and JCEKS keystores in legacy or enterprise Java systems
 - subject, issuer, serial number, validity dates, and common certificate data
+- CA/B Forum SC-081 lifetime limits, renewal planning, and opt-in revocation status
 - certificate files during secure backend, PKI, identity, and signing work
 
-This is a local inspection and keystore-management tool. It is not a certificate authority validator, WebPKI
-policy engine, revocation checker, or replacement for organizational PKI review.
+This is a local inspection and keystore-management tool. Its SC-081 and
+point-in-time revocation results are advisory; they do not replace certificate
+path validation, WebPKI policy review, or organizational PKI decisions.
 
 ## Marketplace
 
@@ -103,6 +105,16 @@ key algorithm and size, signature algorithm, SHA-256 and SHA-1 fingerprints and
 the common extensions, and **Show ASN.1 structure** opens the full DER tree.
 Signing requests show their subject, key, SANs and whether the signature
 verifies; CRLs show issuer, update dates and the revoked serials.
+
+For probable public TLS leaf certificates, the viewer compares validity with
+the CA/B Forum SC-081 maximum: 398 days before 15 March 2026, 200 days from
+that date, 100 days from 15 March 2027, and 47 days from 15 March 2029. It also
+shows a conservative **Renew Before** date so shorter lifetimes can be automated.
+
+PKCS#12 files show their encryption and MAC algorithms. Legacy stores using
+RC2-40, 3DES or a SHA-1 MAC still open when the JDK supports them; the viewer
+explains OpenSSL 3 `unsupported` errors and provides explicit `openssl pkcs12
+-legacy` export and modern AES/SHA-256 re-encode commands.
 
 Keystore passwords: tick **Remember password** in the password dialog to keep
 it in the IDE password safe (Settings | Appearance & Behavior | System Settings
@@ -218,6 +230,8 @@ whole project:
 | PEM chain out of leaf → intermediates → root order (same check as the bundle review) | Warning |
 | Self-signed end-entity certificate (root CAs are not reported) | Info |
 | Password-protected keystore that was not scanned | Info |
+| Public TLS lifetime exceeds the current SC-081 maximum | Error |
+| Lifetime needs renewal automation before a future SC-081 reduction | Warning |
 
 - It scans the certificate and keystore extensions listed above in project
   content (excluded folders and libraries are skipped), in the background, when
@@ -225,6 +239,13 @@ whole project:
   about to. **Rescan** in the tool window runs it again.
 - A keystore is read only when it opens without a password or its password was
   remembered with **Remember password** in the viewer.
+- **Check Revocation** is an explicit network action. It prefers authenticated
+  OCSP when the leaf advertises an OCSP AIA URL and otherwise downloads and
+  verifies a CRL distribution point. Results are cached briefly; every request
+  has a seven-second timeout and a 10 MiB response limit. This CRL fallback is
+  important for issuers such as Let's Encrypt, whose OCSP service ended in 2025.
+See the official [CA/B Forum SC-081 ballot](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/)
+and [Let's Encrypt OCSP end-of-life notice](https://letsencrypt.org/2025/08/06/ocsp-service-has-reached-end-of-life.html).
 - Double-click a finding (or press Enter) to open the file.
 - Files larger than 8 MB are skipped, and a scan stops after 2,000 files.
 - **Settings | Tools | CertView X.509** holds the expiry threshold (also used
@@ -298,8 +319,9 @@ confirmation and an automatic `.bak` backup.
 
 ## Privacy And Rating Prompt
 
-CertView makes no network requests except the TLS handshake you start with
-**Fetch Certificate Chain from Host...**. The viewer never shows key bytes; the
+CertView makes no network requests except TLS handshakes you start with
+**Fetch Certificate Chain from Host...** or **Remote Hosts Radar**, and the
+OCSP/CRL requests you explicitly start with **Check Revocation**. The viewer never shows key bytes; the
 keystore manager exports them only after a separate warning and explicit
 confirmation. After several days of use (never in the first session) it may ask once
 or twice for a JetBrains Marketplace rating; choose **Don't ask again** or turn

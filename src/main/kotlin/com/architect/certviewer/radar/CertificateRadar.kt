@@ -42,13 +42,13 @@ class CertificateRadar(private val project: Project) {
 
     val isRunning: Boolean get() = running.get()
 
-    fun scan(notify: Boolean = false) {
+    fun scan(notify: Boolean = false, checkRevocation: Boolean = false) {
         if (!running.compareAndSet(false, true)) return
         val settings = CertViewSettings.getInstance().state
         val exclusions = RadarProjectSettings.getInstance(project).state.exclusions.toList()
         ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Certificate Radar: scanning project", true) {
             override fun run(indicator: ProgressIndicator) {
-                val result = RadarScanner(project, settings.expiringDays, exclusions).scan(indicator)
+                val result = RadarScanner(project, settings.expiringDays, exclusions, checkRevocation).scan(indicator)
                 report = result
                 if (!project.isDisposed) {
                     project.messageBus.syncPublisher(RadarListener.TOPIC).reportChanged(result)

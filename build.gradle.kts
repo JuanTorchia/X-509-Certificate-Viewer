@@ -40,6 +40,8 @@ repositories {
 }
 
 dependencies {
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     intellijPlatform {
         intellijIdea("2026.1.3")
         bundledPlugin("org.jetbrains.plugins.terminal")

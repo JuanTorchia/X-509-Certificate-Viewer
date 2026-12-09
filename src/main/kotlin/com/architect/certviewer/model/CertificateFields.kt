@@ -14,6 +14,20 @@ object CertificateFields {
         rows += "Serial" to cert.serialNumber.toString(16).uppercase()
         rows += "Not Before" to Validity.date(cert.notBefore.toInstant())
         rows += "Not After" to Validity.date(cert.notAfter.toInstant())
+        if (cert.basicConstraints < 0) {
+            val lifetime = PublicTlsLifetimes.analyze(cert)
+            rows += "Renew Before" to Validity.date(lifetime.renewBefore)
+            rows += "SC-081 Lifetime" to if (lifetime.publicWebPki) {
+                buildString {
+                    append("${lifetime.validityDays} days / ${lifetime.maximumDays} days maximum")
+                    append(if (lifetime.compliant) " (compliant)" else " (exceeds limit)")
+                    append("; schedule: 398 days before 2026-03-15, 200 from 2026-03-15, 100 from 2027-03-15, 47 from 2029-03-15")
+                    lifetime.nextReduction?.let { append("; automation needed before ${Validity.date(it.effective)} (${it.maximumDays}-day maximum)") }
+                }
+            } else {
+                "Private or non-WebPKI certificate detected; public TLS limits are not applied"
+            }
+        }
         rows += "Public Key" to PublicKeys.describe(cert.publicKey)
         rows += "Signature" to cert.sigAlgName
         rows += "SHA-256" to parser.getFingerprint(cert, "SHA-256")

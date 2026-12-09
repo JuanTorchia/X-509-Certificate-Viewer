@@ -1,0 +1,135 @@
+package com.architect.certviewer.revocation
+
+import org.bouncycastle.asn1.x509.AccessDescription
+import org.bouncycastle.asn1.ASN1OctetString
+import org.bouncycastle.asn1.ASN1Primitive
+import org.bouncycastle.asn1.x509.AuthorityInformationAccess
+import org.bouncycastle.asn1.x509.CRLDistPoint
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.asn1.x509.GeneralName
+import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder
+import org.bouncycastle.cert.ocsp.BasicOCSPResp
+import org.bouncycastle.cert.ocsp.CertificateID
+import org.bouncycastle.cert.ocsp.OCSPReqBuilder
+import org.bouncycastle.cert.ocsp.OCSPResp
+import org.bouncycastle.cert.ocsp.OCSPRespBuilder
+import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder
+import java.io.ByteArrayInputStream
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.security.cert.CertificateFactory
+import java.security.cert.X509CRL
+import java.security.cert.X509Certificate
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+
+enum class RevocationStatus { GOOD, REVOKED, UNKNOWN }
+enum class RevocationMethod { OCSP, CRL, NONE }
+data class RevocationResult(val status: RevocationStatus, val method: RevocationMethod, val detail: String, val checkedAt: Instant = Instant.now(), val source: String? = null)
+
+/** Explicit network revocation checks. OCSP is preferred; CRL is the fallback when AIA has no OCSP URL. */
+object RevocationChecker {
+    private data class Cached(val expires: Instant, val result: RevocationResult)
+    private val cache = ConcurrentHashMap<String, Cached>()
+    private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(7)).followRedirects(HttpClient.Redirect.NORMAL).build()
+    private const val MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+
+    fun checkChain(certificates: List<X509Certificate>): List<RevocationResult> = certificates.mapIndexed { index, certificate ->
+        if (certificate.subjectX500Principal == certificate.issuerX500Principal) {
+            result(RevocationStatus.UNKNOWN, RevocationMethod.NONE, "Self-signed root: no issuer revocation check is applicable.")
+        } else {
+            val issuer = certificates.getOrNull(index + 1)
+                ?.takeIf { it.subjectX500Principal == certificate.issuerX500Principal }
+                ?: certificates.firstOrNull { it.subjectX500Principal == certificate.issuerX500Principal }
+            if (issuer == null) result(RevocationStatus.UNKNOWN, RevocationMethod.NONE, "Issuer certificate is required to authenticate an OCSP response or CRL.")
+            else check(certificate, issuer)
+        }
+    }
+
+    fun check(certificate: X509Certificate, issuer: X509Certificate): RevocationResult {
+        val key = certificate.encoded.sha256()
+        cache[key]?.takeIf { it.expires > Instant.now() }?.let { return it.result.copy(detail = "${it.result.detail} (cached)") }
+        val ocsp = ocspUrls(certificate).firstOrNull()
+        val crl = crlUrls(certificate).firstOrNull()
+        val checked = runCatching {
+            when {
+                ocsp != null -> checkOcsp(certificate, issuer, ocsp)
+                crl != null -> checkCrl(certificate, issuer, crl)
+                else -> result(RevocationStatus.UNKNOWN, RevocationMethod.NONE, "Certificate has neither an OCSP AIA URL nor an HTTP(S) CRL distribution point.")
+            }
+        }.getOrElse { error -> result(RevocationStatus.UNKNOWN, if (ocsp != null) RevocationMethod.OCSP else if (crl != null) RevocationMethod.CRL else RevocationMethod.NONE, error.message ?: error.javaClass.simpleName, ocsp ?: crl) }
+        cache[key] = Cached(Instant.now().plusSeconds(if (checked.status == RevocationStatus.UNKNOWN) 120 else 900), checked)
+        if (cache.size > 256) cache.entries.minByOrNull { it.value.expires }?.let { cache.remove(it.key) }
+        return checked
+    }
+
+    private fun checkOcsp(certificate: X509Certificate, issuer: X509Certificate, url: String): RevocationResult {
+        val digest = JcaDigestCalculatorProviderBuilder().build().get(CertificateID.HASH_SHA1)
+        val id = CertificateID(digest, JcaX509CertificateHolder(issuer), certificate.serialNumber)
+        val requestBytes = OCSPReqBuilder().addRequest(id).build().encoded
+        val responseBytes = request(url, "application/ocsp-request", "application/ocsp-response", requestBytes)
+        val response = OCSPResp(responseBytes)
+        require(response.status == OCSPRespBuilder.SUCCESSFUL) { "OCSP responder returned status ${response.status}." }
+        val basic = response.responseObject as? BasicOCSPResp ?: error("OCSP response is not a BasicOCSPResponse.")
+        val single = basic.responses.firstOrNull { it.certID == id } ?: error("OCSP response does not contain the requested certificate ID.")
+        val now = Instant.now()
+        require(!basic.producedAt.toInstant().isAfter(now.plusSeconds(300))) { "OCSP producedAt is in the future." }
+        require(!single.thisUpdate.toInstant().isAfter(now.plusSeconds(300))) { "OCSP thisUpdate is in the future." }
+        single.nextUpdate?.let { require(!it.toInstant().isBefore(now)) { "OCSP response is stale." } }
+
+        val signer = basic.certs.firstOrNull()?.let { holder ->
+            val cert = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(holder.encoded)) as X509Certificate
+            cert.verify(issuer.publicKey)
+            cert.checkValidity(java.util.Date.from(now))
+            require(cert.extendedKeyUsage.orEmpty().contains("1.3.6.1.5.5.7.3.9")) { "OCSP responder certificate lacks id-kp-OCSPSigning." }
+            cert
+        } ?: issuer
+        require(basic.isSignatureValid(JcaContentVerifierProviderBuilder().build(signer.publicKey))) { "OCSP response signature is invalid." }
+        return when (single.certStatus) {
+            org.bouncycastle.cert.ocsp.CertificateStatus.GOOD -> result(RevocationStatus.GOOD, RevocationMethod.OCSP, "Responder reports good${single.nextUpdate?.let { "; next update ${it.toInstant()}" } ?: ""}.", url)
+            is org.bouncycastle.cert.ocsp.RevokedStatus -> result(RevocationStatus.REVOKED, RevocationMethod.OCSP, "Revoked on ${(single.certStatus as org.bouncycastle.cert.ocsp.RevokedStatus).revocationTime.toInstant()}.", url)
+            else -> result(RevocationStatus.UNKNOWN, RevocationMethod.OCSP, "Responder returned unknown status.", url)
+        }
+    }
+
+    private fun checkCrl(certificate: X509Certificate, issuer: X509Certificate, url: String): RevocationResult {
+        val bytes = request(url, null, "application/pkix-crl, application/x-pkcs7-crl", null)
+        val crl = CertificateFactory.getInstance("X.509").generateCRL(ByteArrayInputStream(bytes)) as X509CRL
+        crl.verify(issuer.publicKey)
+        require(!crl.thisUpdate.toInstant().isAfter(Instant.now().plusSeconds(300))) { "CRL thisUpdate is in the future." }
+        require(crl.nextUpdate?.toInstant()?.isBefore(Instant.now()) != true) { "CRL is stale (nextUpdate ${crl.nextUpdate.toInstant()})." }
+        val entry = crl.getRevokedCertificate(certificate.serialNumber)
+        return if (entry != null) result(RevocationStatus.REVOKED, RevocationMethod.CRL, "Revoked on ${entry.revocationDate.toInstant()}${entry.revocationReason?.let { " ($it)" } ?: ""}.", url)
+        else result(RevocationStatus.GOOD, RevocationMethod.CRL, "Serial is not present in the issuer CRL${crl.nextUpdate?.let { "; next update ${it.toInstant()}" } ?: ""}.", url)
+    }
+
+    private fun request(urlText: String, contentType: String?, accept: String, body: ByteArray?): ByteArray {
+        val uri = URI(urlText)
+        require(uri.scheme in setOf("http", "https") && uri.userInfo == null) { "Revocation URL must be HTTP(S) without credentials." }
+        val builder = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(7)).header("Accept", accept)
+        val request = if (body == null) builder.GET().build() else builder.header("Content-Type", requireNotNull(contentType)).POST(HttpRequest.BodyPublishers.ofByteArray(body)).build()
+        val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        require(response.statusCode() == 200) { "Revocation endpoint returned HTTP ${response.statusCode()}." }
+        val bytes = response.body().use { it.readNBytes(MAX_RESPONSE_BYTES + 1) }
+        require(bytes.size <= MAX_RESPONSE_BYTES) { "Revocation response exceeds 10 MiB." }
+        return bytes
+    }
+
+    private fun ocspUrls(certificate: X509Certificate): List<String> = certificate.getExtensionValue(Extension.authorityInfoAccess.id)?.let { encoded ->
+        val access = AuthorityInformationAccess.getInstance(ASN1Primitive.fromByteArray(ASN1OctetString.getInstance(encoded).octets))
+        access.accessDescriptions.filter { it.accessMethod == AccessDescription.id_ad_ocsp }.mapNotNull { uri(it.accessLocation) }
+    }.orEmpty()
+
+    private fun crlUrls(certificate: X509Certificate): List<String> = certificate.getExtensionValue(Extension.cRLDistributionPoints.id)?.let { encoded ->
+        val points = CRLDistPoint.getInstance(ASN1Primitive.fromByteArray(ASN1OctetString.getInstance(encoded).octets))
+        points.distributionPoints.flatMap { point -> point.distributionPoint?.name?.let { org.bouncycastle.asn1.x509.GeneralNames.getInstance(it).names.toList() }.orEmpty() }.mapNotNull(::uri)
+    }.orEmpty()
+
+    private fun uri(name: GeneralName): String? = if (name.tagNo == GeneralName.uniformResourceIdentifier) name.name.toString().takeIf { it.startsWith("http://") || it.startsWith("https://") } else null
+    private fun ByteArray.sha256(): String = java.security.MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+    private fun result(status: RevocationStatus, method: RevocationMethod, detail: String, source: String? = null) = RevocationResult(status, method, detail, source = source)
+}

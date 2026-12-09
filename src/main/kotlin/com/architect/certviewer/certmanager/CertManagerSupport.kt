@@ -108,6 +108,12 @@ object CertManagerValidator {
         if (duration != null && renewBefore != null && renewBefore >= duration) {
             findings += finding(resource, "renewBefore", "renew-before-duration", "renewBefore must be shorter than duration.")
         }
+        val explicitDuration = spec.string("duration")
+        if (explicitDuration != null && duration != null && duration > 200L * 24 * 60 * 60 * 1000) {
+            findings += finding(resource, "duration", "sc081-lifetime-limit", "Public TLS certificates issued since 15 March 2026 must not exceed 200 days under CA/B Forum SC-081.")
+        } else if (explicitDuration != null && duration != null && duration > 47L * 24 * 60 * 60 * 1000) {
+            findings += finding(resource, "duration", "sc081-automation", "SC-081 reduces the public TLS maximum to 100 days on 15 March 2027 and 47 days on 15 March 2029; ensure automated renewal and an appropriate renewBefore.", CertManagerFinding.Severity.INFO)
+        }
 
         val privateKey = spec.mapping("privateKey")
         val algorithm = privateKey?.string("algorithm") ?: "RSA"
