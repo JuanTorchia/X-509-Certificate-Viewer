@@ -173,9 +173,13 @@ class MarketplaceSandboxSmokeTest {
                 uiRobot.xx { byVisibleText("Error loading certificate") }.list().isEmpty(),
                 "The viewer must render the .txt certificate without an error state",
             )
-            pressUntil(uiRobot, "Show ASN.1 structure", "the expanded ASN.1 view") {
-                uiRobot.xx { byVisibleText("Hide ASN.1 structure") }.list().isNotEmpty() ||
-                    uiRobot.xx("//div[contains(@visible_text, 'SEQUENCE (3 elements)')]").list().isNotEmpty()
+            val treeCountBeforeExpansion = uiRobot.xx { byType("com.intellij.ui.treeStructure.Tree") }.list().size
+            val asn1Toggle = uiRobot.x { byVisibleText("Show ASN.1 structure") }
+            asn1Toggle.driver.withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) {
+                cast(asn1Toggle.component, AbstractButtonRef::class).doClick()
+            }
+            waitUntil(30_000, "the expanded ASN.1 view") {
+                uiRobot.xx { byType("com.intellij.ui.treeStructure.Tree") }.list().size > treeCountBeforeExpansion
             }
         }
     }
