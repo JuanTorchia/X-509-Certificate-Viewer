@@ -4,6 +4,8 @@ import com.intellij.codeInsight.daemon.impl.HighlightInfo
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.jetbrains.yaml.psi.YAMLFile
 import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
 
 class CertManagerInspectionTest : BasePlatformTestCase() {
     override fun setUp() {
@@ -62,6 +64,20 @@ class CertManagerInspectionTest : BasePlatformTestCase() {
         assertTrue(messages.any { it.contains("reuses the private key") })
         assertTrue(messages.any { it.contains("was not found") })
         assertTrue(messages.any { it.contains("api.example.com") })
+    }
+
+    fun testPublicExampleKeepsItsDocumentedDiagnostics() {
+        val text = Files.readString(Path.of("examples/cert-manager/certificate-with-findings.yaml"))
+        myFixture.configureByText("certificate-with-findings.yaml", text)
+
+        val messages = findings().mapNotNull(HighlightInfo::getDescription)
+        assertEquals(messages.toString(), 6, messages.size)
+        assertTrue(messages.any { it.contains("one-hour minimum") })
+        assertTrue(messages.any { it.contains("renewBefore must be shorter") })
+        assertTrue(messages.any { it.contains("at least 2048") })
+        assertTrue(messages.any { it.contains("reuses the private key") })
+        assertTrue(messages.any { it.contains("was not found") })
+        assertTrue(messages.any { it.contains("api.example.test") })
     }
 
     fun testAcmeAndCaIssuerDiagnostics() {

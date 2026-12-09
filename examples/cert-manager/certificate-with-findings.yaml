@@ -1,0 +1,32 @@
+# Deliberately unsafe cert-manager configuration for trying CertView diagnostics.
+# Do not deploy it. Place the caret under `spec` and invoke completion to see
+# fields from CertView's bundled cert-manager schema.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: api
+  namespace: certview-example
+spec:
+  secretName: api-tls
+  duration: 30m
+  renewBefore: 30m
+  dnsNames:
+    - other.example.test
+  issuerRef:
+    name: missing-issuer
+  privateKey:
+    algorithm: RSA
+    size: 1024
+    rotationPolicy: Never
+---
+# This Ingress requests api.example.test, which does not match the Certificate.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  namespace: certview-example
+spec:
+  tls:
+    - secretName: api-tls
+      hosts:
+        - api.example.test

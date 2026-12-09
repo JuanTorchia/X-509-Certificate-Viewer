@@ -5,6 +5,9 @@ security-adjacent developer tool from Juan Torchia's public engineering lab, so
 contributions should be practical, testable, and careful about real-world PKI
 inputs.
 
+Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). For
+usage questions, prefer [GitHub Discussions](https://github.com/JuanTorchia/X-509-Certificate-Viewer/discussions/categories/q-a).
+
 ## Good first workflow
 
 1. Open or pick an issue before starting larger work.

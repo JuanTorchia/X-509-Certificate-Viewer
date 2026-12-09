@@ -14,10 +14,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.file.Files
+import java.nio.file.Path
 
 class PemBundleReviewTest {
 
     // Chain fixtures: real openssl EC P-256 certificates (no keys) shared with CertView VS Code.
+
+    @Test
+    fun publicUnorderedChainExampleKeepsItsExpectedDiagnostic() {
+        val text = Files.readString(Path.of("examples/certificates/unordered-chain.pem"))
+
+        val review = PemBundleReview.review(text)
+
+        assertEquals(listOf(CHAIN_ORDER), review.findings.map { it.code })
+        assertEquals(3, Regex("-----BEGIN CERTIFICATE-----").findAll(text).count())
+        assertEquals(emptyList<BundleFinding>(), PemBundleReview.review(review.reorderedText!!).findings)
+    }
 
     @Test
     fun orderedChainHasNoFindings() {

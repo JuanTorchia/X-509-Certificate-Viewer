@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Questions and answers
+    url: https://github.com/JuanTorchia/X-509-Certificate-Viewer/discussions/categories/q-a
+    about: Ask usage and contribution questions in GitHub Discussions.
   - name: Security report
-    url: https://github.com/JuanTorchia/certificate-viewer-open/security/advisories/new
+    url: https://github.com/JuanTorchia/X-509-Certificate-Viewer/security/advisories/new
     about: Report vulnerabilities privately instead of opening public issues.

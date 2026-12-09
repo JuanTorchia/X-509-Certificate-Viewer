@@ -1,0 +1,9 @@
+# Copy this file to the project root as certview-hosts.yaml.
+# Scanning is explicit and creates outbound TLS connections; replace these
+# documentation-only hosts with endpoints you are authorized to inspect.
+hosts:
+  - example.com:443
+  - host: www.example.com
+    port: 443
+    sni: www.example.com
+    label: Example documentation host

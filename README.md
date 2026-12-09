@@ -6,20 +6,34 @@
 [![Security & Quality](https://img.shields.io/github/actions/workflow/status/JuanTorchia/X-509-Certificate-Viewer/security-quality.yml?branch=main&style=flat-square&label=security)](https://github.com/JuanTorchia/X-509-Certificate-Viewer/actions/workflows/security-quality.yml)
 [![UI Integration](https://img.shields.io/github/actions/workflow/status/JuanTorchia/X-509-Certificate-Viewer/ui-integration.yml?branch=main&style=flat-square&label=ui%20integration)](https://github.com/JuanTorchia/X-509-Certificate-Viewer/actions/workflows/ui-integration.yml)
 [![License](https://img.shields.io/github/license/JuanTorchia/X-509-Certificate-Viewer?style=flat-square)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/JuanTorchia/X-509-Certificate-Viewer?style=social)](https://github.com/JuanTorchia/X-509-Certificate-Viewer/stargazers)
 
-Inspect X.509 certificates and Java keystores inside IntelliJ without leaving
-the IDE. This plugin is part of Juan Torchia's public engineering lab around
-secure systems, digital trust, PKI workflows, and developer tooling that stays
-close to real production inputs.
+Inspect certificates, certificate requests, revocation lists, PEM chains, and
+Java keystores inside JetBrains IDEs without switching to OpenSSL or keytool.
 
 [Install from JetBrains Marketplace](https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer)
+· [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=gmm.certview)
+· [Open VSX](https://open-vsx.org/extension/gmm/certview)
+· [Product page](https://gmmhub.net/products/certview-jetbrains)
 · [Star the repo](https://github.com/JuanTorchia/X-509-Certificate-Viewer)
 · [Report an issue](https://github.com/JuanTorchia/X-509-Certificate-Viewer/issues)
 · [Contribute](CONTRIBUTING.md)
 · [Wiki](https://github.com/JuanTorchia/X-509-Certificate-Viewer/wiki)
 · [Roadmap discussion](https://github.com/JuanTorchia/X-509-Certificate-Viewer/discussions/24)
 · [juanchi.dev](https://juanchi.dev/en)
+
+![CertView X.509 opening certificates and keystores](docs/assets/marketplace/certview-demo.gif)
+
+## Install
+
+| IDE family | Channel | Link |
+| --- | --- | --- |
+| IntelliJ IDEA and compatible JetBrains IDEs | JetBrains Marketplace | [Install CertView X.509](https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer) |
+| VS Code | Visual Studio Marketplace | [Install the sibling CertView extension](https://marketplace.visualstudio.com/items?itemName=gmm.certview) |
+| VSCodium, Cursor, Windsurf, Gitpod and other Open VSX clients | Open VSX Registry | [Install the sibling CertView extension](https://open-vsx.org/extension/gmm/certview) |
+| Any supported IDE | GMM Hub product guide | [Compare editions and installation channels](https://gmmhub.net/products/certview-jetbrains) |
+
+The JetBrains plugin requires IntelliJ Platform build 261 (2026.1) or newer.
+The sibling VS Code extension requires VS Code 1.85 or newer.
 
 ## Why This Exists
 
@@ -63,10 +77,6 @@ A PEM certificate opened in the CertView X.509 editor tab:
 A password-protected PKCS#12 keystore showing the leaf and issuer certificates:
 
 ![PKCS#12 keystore in the CertView X.509 editor](docs/assets/marketplace/pkcs12-keystore-viewer.png)
-
-Open a certificate, then a keystore with its password prompt:
-
-![CertView X.509 demo](docs/assets/marketplace/certview-demo.gif)
 
 All images are generated from throwaway demo certificates and keystores (see
 [Marketplace Screenshots](docs/MARKETPLACE_SCREENSHOTS.md)), never from real
@@ -318,6 +328,78 @@ confirmation and an automatic `.bak` backup.
 4. Password-protected keystores prompt for a password in the IDE.
 5. Certificate metadata and validity information are shown in the viewer.
 
+## Examples
+
+The [`examples/`](examples/README.md) folder contains safe, commented inputs
+that map the principal workflows to an expected result:
+
+- [unordered PEM chain](examples/certificates/unordered-chain.pem) for viewer,
+  lint highlight, Problems entry, and reorder quick-fix behavior;
+- [cert-manager resources with intentional findings](examples/cert-manager/certificate-with-findings.yaml)
+  for schema completion and six cross-resource diagnostics;
+- [Remote Hosts Radar manifest](examples/remote-hosts/certview-hosts.yaml) for
+  parser feedback and an explicit, user-started TLS scan; and
+- [disposable keystore walkthrough](examples/keystore/README.md) for PKCS#12,
+  JKS, password, export, and conversion flows.
+
+CI opens and asserts the static examples through the same parsers and
+inspections used by the plugin.
+
+## Settings
+
+The settings below are generated from the controls registered by
+`com.architect.certviewer.settings` in [`plugin.xml`](src/main/resources/META-INF/plugin.xml)
+and backed by [`CertViewSettings.kt`](src/main/kotlin/com/architect/certviewer/settings/CertViewSettings.kt).
+
+| Setting | Scope | Default | Effect |
+| --- | --- | --- | --- |
+| Warn about certificates expiring within | Application | 30 days | Drives the viewer validity banner and Certificate Radar warning threshold. |
+| Scan the project when it opens | Application | On | Runs Certificate Radar on local project files and notifies about expiry. |
+| Excluded paths | Project | None | Skips project-relative glob patterns such as `build/**`. |
+| Scan `certview-hosts.yaml` when the project opens | Application | Off | Creates outbound TLS handshakes for the listed hosts; remains opt-in. |
+| Occasionally ask for a Marketplace rating | Application | On | Allows at most two prompts, never in the first session. |
+| PEM bundle review inspection | Project/IDE inspection profile | On | Reports chain order, missing issuers, and key mismatch in PEM text. |
+| cert-manager resource validation | Project/IDE inspection profile | On | Reports schema, issuer, renewal, key, and workload-reference problems. |
+
+Application and project controls are under **Settings | Tools | CertView
+X.509**. Inspection controls are under **Settings | Editor | Inspections |
+CertView**.
+
+## FAQ and troubleshooting
+
+**Why does a certificate open as text?** CertView only claims supported
+extensions or files whose content is a recognized PEM/DER document. Use the
+viewer tab beside **Text** for editable PEM, CRT, CER, CSR, and REQ files.
+
+**Why was a keystore skipped by Certificate Radar?** Password-protected stores
+are scanned only after you choose **Remember password** in the viewer. Files
+larger than 8 MiB are skipped by Radar; the interactive viewer accepts stores
+up to 10 MiB.
+
+**Why is revocation status unavailable?** Revocation is an explicit network
+operation. The certificate must advertise a usable OCSP or CRL endpoint, and
+the response must arrive and verify within the documented limits. A missing or
+unreachable endpoint is not proof that a certificate is valid.
+
+**Why does OpenSSL 3 reject a PKCS#12 file that CertView opens?** Older stores
+can use RC2-40, 3DES, or SHA-1. CertView identifies those algorithms and shows
+the exact `openssl pkcs12 -legacy` migration command; do not weaken global
+OpenSSL configuration.
+
+**The IDE reports an exception or freezes on a sample. What should I include?**
+Open a [bug report](https://github.com/JuanTorchia/X-509-Certificate-Viewer/issues/new?template=bug_report.yml)
+with the CertView version, IDE/build, OS, format, reproduction steps, and the
+smallest generated or sanitized sample. Never attach a private key or customer
+certificate.
+
+## Compatibility
+
+| Component | Supported baseline | Validation |
+| --- | --- | --- |
+| JetBrains IDEs | IntelliJ Platform 2026.1 / build 261 or newer | Plugin Verifier currently covers IDEA Ultimate 2026.1.4, 2026.2.2, and 2026.3.1. The descriptor intentionally has no `until-build` cap. |
+| Build runtime | JDK 21 | Gradle wrapper and CI use JDK 21. |
+| VS Code sibling | VS Code 1.85 or newer | See the [VS Code repository](https://github.com/JuanTorchia/certificate-viewer-open-vscode). |
+
 ## Privacy And Rating Prompt
 
 CertView makes no network requests except TLS handshakes you start with
@@ -398,6 +480,7 @@ Full Windows setup is documented in
 | `build.gradle.kts` | Gradle build for the plugin. |
 | `.github/workflows/` | CI, security, quality, and release workflows. |
 | `.github/dependabot.yml` | Daily dependency update automation for Gradle and GitHub Actions. |
+| `examples/` | User-facing sample inputs asserted in CI. |
 | `docs/` | Development, roadmap, and dependency health notes. |
 
 ## Security And Quality

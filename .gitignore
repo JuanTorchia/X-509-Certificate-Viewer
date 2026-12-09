@@ -7,6 +7,10 @@ out/
 
 # Gradle
 .gradle/
+examples/keystore/*.bak
+examples/keystore/*.jks
+examples/keystore/*.p12
+examples/keystore/*.pem
 build/
 .intellijPlatform/
 allure-results/
@@ -47,3 +51,4 @@ Thumbs.db
 
 # Public certificate fixtures (no private keys; tests generate keys at runtime)
 !src/test/resources/bundles/*.pem
+!examples/certificates/*.pem

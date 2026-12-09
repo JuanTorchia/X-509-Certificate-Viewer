@@ -6,8 +6,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import java.nio.file.Files
+import java.nio.file.Path
 
 class RemoteHostsManifestTest {
+    @Test
+    fun publicManifestExampleParsesWithoutDiagnostics() {
+        val manifest = RemoteHostsManifestParser.parse(
+            Files.readString(Path.of("examples/remote-hosts/certview-hosts.yaml")),
+        )
+
+        assertEquals(emptyList<RemoteHostsProblem>(), manifest.problems)
+        assertEquals(listOf("example.com:443", "www.example.com:443"), manifest.entries.map { it.target.display })
+        assertEquals("Example documentation host", manifest.entries.last().label)
+    }
+
     @Test
     fun parsesShorthandObjectsAndComments() {
         val manifest = RemoteHostsManifestParser.parse("""

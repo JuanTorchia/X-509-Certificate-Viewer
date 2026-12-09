@@ -5,7 +5,7 @@ aligned with `README.md` and `src/main/resources/META-INF/plugin.xml`.
 
 ## Short Description
 
-Inspect X.509 certificates and Java keystores inside IntelliJ-based IDEs.
+Inspect X.509 certificates, PEM chains, and Java keystores inside JetBrains IDEs.
 
 ## Long Description
 
@@ -114,6 +114,10 @@ Recommended Marketplace tag priority:
 - Security policy: https://github.com/JuanTorchia/X-509-Certificate-Viewer/blob/main/SECURITY.md
 - Issue tracker: https://github.com/JuanTorchia/X-509-Certificate-Viewer/issues
 - Documentation: https://github.com/JuanTorchia/X-509-Certificate-Viewer#readme
+- Questions and answers: https://github.com/JuanTorchia/X-509-Certificate-Viewer/discussions/categories/q-a
+- VS Code Marketplace: https://marketplace.visualstudio.com/items?itemName=gmm.certview
+- Open VSX: https://open-vsx.org/extension/gmm/certview
+- Product page: https://gmmhub.net/products/certview-jetbrains
 
 ## Marketplace Admin Checklist
 
