@@ -3,9 +3,9 @@ package com.architect.certviewer.ui
 import com.architect.certviewer.asn1.Asn1Node
 import com.architect.certviewer.asn1.Asn1Tree
 import com.architect.certviewer.asn1.DerException
+import com.architect.certviewer.asn1.Oids
 import com.architect.certviewer.model.CertificateFields
 import com.architect.certviewer.model.CertificateRequest
-import com.architect.certviewer.model.PublicKeys
 import com.architect.certviewer.model.Validity
 import com.architect.certviewer.model.ValidityLevel
 import com.architect.certviewer.model.ValiditySummary
@@ -348,7 +348,7 @@ class CertificateDetailView {
     private fun createRequestCard(request: CertificateRequest): JPanel {
         val rows = mutableListOf<Pair<String, String>>()
         rows += "Subject" to request.subject.name.ifEmpty { "(empty)" }
-        rows += "Public Key" to (request.publicKey?.let(PublicKeys::describe) ?: request.publicKeyAlgorithmOid)
+        rows += "Public Key" to request.publicKeyDescription
         rows += "Signature" to request.signatureAlgorithm
         if (request.subjectAlternativeNames.isNotEmpty()) rows += "Subject Alt Names" to request.subjectAlternativeNames.joinToString(", ")
         rows += "SHA-256" to sha256(request.encoded)
@@ -367,7 +367,7 @@ class CertificateDetailView {
         rows += "Issuer" to crl.issuerX500Principal.name
         rows += "This Update" to Validity.date(crl.thisUpdate.toInstant())
         crl.nextUpdate?.let { rows += "Next Update" to Validity.date(it.toInstant()) }
-        rows += "Signature" to crl.sigAlgName
+        rows += "Signature" to (Oids.signatureAlgorithm(crl.sigAlgOID) ?: crl.sigAlgName)
         rows += "Revoked" to "${revoked.size} ${if (revoked.size == 1) "certificate" else "certificates"}"
         revoked.take(MAX_REVOKED_ROWS).forEach { entry ->
             val reason = entry.revocationReason?.let { " ($it)" } ?: ""

@@ -36,6 +36,14 @@ class ValidityTest {
     }
 
     @Test
+    fun freshShortLivedCertificateIsNotExpiring() {
+        val sixDay = TestPki.certificate("six.example.test", notBefore = start, notAfter = start.plus(Duration.ofDays(6)))
+
+        assertEquals(ValidityLevel.VALID, Validity.summarize(listOf(sixDay), now = start.plus(Duration.ofHours(1)))!!.level)
+        assertEquals(ValidityLevel.EXPIRING, Validity.summarize(listOf(sixDay), now = start.plus(Duration.ofHours(108)))!!.level)
+    }
+
+    @Test
     fun expiredWinsOverEverythingElse() {
         val summary = Validity.summarize(listOf(leaf), now = start.plus(Duration.ofDays(105)))!!
 

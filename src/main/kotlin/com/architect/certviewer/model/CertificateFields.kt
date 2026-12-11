@@ -1,6 +1,7 @@
 package com.architect.certviewer.model
 
 import com.architect.certviewer.X509ParserService
+import com.architect.certviewer.asn1.Oids
 import com.intellij.openapi.components.service
 import java.security.cert.X509Certificate
 
@@ -29,7 +30,7 @@ object CertificateFields {
             }
         }
         rows += "Public Key" to PublicKeys.describe(cert.publicKey)
-        rows += "Signature" to cert.sigAlgName
+        rows += "Signature" to (Oids.signatureAlgorithm(cert.sigAlgOID) ?: cert.sigAlgName)
         rows += "SHA-256" to parser.getFingerprint(cert, "SHA-256")
         rows += "SHA-1" to parser.getFingerprint(cert, "SHA-1")
 

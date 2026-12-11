@@ -109,6 +109,22 @@ object Oids {
         "2.16.840.1.101.3.4.3.2" to "SHA256withDSA",
         "1.3.101.112" to "Ed25519",
         "1.3.101.113" to "Ed448",
+        // FIPS 204 ML-DSA and FIPS 205 SLH-DSA: the same OID names the signature and the public key.
+        "2.16.840.1.101.3.4.3.17" to "ML-DSA-44",
+        "2.16.840.1.101.3.4.3.18" to "ML-DSA-65",
+        "2.16.840.1.101.3.4.3.19" to "ML-DSA-87",
+        "2.16.840.1.101.3.4.3.20" to "SLH-DSA-SHA2-128s",
+        "2.16.840.1.101.3.4.3.21" to "SLH-DSA-SHA2-128f",
+        "2.16.840.1.101.3.4.3.22" to "SLH-DSA-SHA2-192s",
+        "2.16.840.1.101.3.4.3.23" to "SLH-DSA-SHA2-192f",
+        "2.16.840.1.101.3.4.3.24" to "SLH-DSA-SHA2-256s",
+        "2.16.840.1.101.3.4.3.25" to "SLH-DSA-SHA2-256f",
+        "2.16.840.1.101.3.4.3.26" to "SLH-DSA-SHAKE-128s",
+        "2.16.840.1.101.3.4.3.27" to "SLH-DSA-SHAKE-128f",
+        "2.16.840.1.101.3.4.3.28" to "SLH-DSA-SHAKE-192s",
+        "2.16.840.1.101.3.4.3.29" to "SLH-DSA-SHAKE-192f",
+        "2.16.840.1.101.3.4.3.30" to "SLH-DSA-SHAKE-256s",
+        "2.16.840.1.101.3.4.3.31" to "SLH-DSA-SHAKE-256f",
     )
 
     private val NAMES = SIGNATURE_ALGORITHMS + mapOf(

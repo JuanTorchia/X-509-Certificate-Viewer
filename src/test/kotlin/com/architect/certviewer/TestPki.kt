@@ -5,10 +5,12 @@ import org.bouncycastle.asn1.ASN1ObjectIdentifier
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.CRLReason
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage
 import org.bouncycastle.asn1.x509.Extension
 import org.bouncycastle.asn1.x509.ExtensionsGenerator
 import org.bouncycastle.asn1.x509.GeneralName
 import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x509.KeyPurposeId
 import org.bouncycastle.asn1.x509.AccessDescription
 import org.bouncycastle.asn1.x509.AuthorityInformationAccess
 import org.bouncycastle.asn1.x509.CRLDistPoint
@@ -60,6 +62,7 @@ object TestPki {
         ocspUrl: String? = null,
         crlUrl: String? = null,
         ctLogged: Boolean = false,
+        extendedKeyUsage: List<KeyPurposeId> = emptyList(),
     ): X509Certificate {
         val holder = JcaX509v3CertificateBuilder(
             X500Name("CN=$issuerCn"),
@@ -75,6 +78,7 @@ object TestPki {
                 addExtension(Extension.subjectAlternativeName, false, GeneralNames(names.toTypedArray()))
             }
             if (ocspUrl != null) addExtension(Extension.authorityInfoAccess, false, AuthorityInformationAccess(AccessDescription(AccessDescription.id_ad_ocsp, GeneralName(GeneralName.uniformResourceIdentifier, ocspUrl))))
+            if (extendedKeyUsage.isNotEmpty()) addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(extendedKeyUsage.toTypedArray()))
             if (ctLogged) addExtension(ASN1ObjectIdentifier("1.3.6.1.4.1.11129.2.4.2"), false, byteArrayOf(0, 0))
             if (crlUrl != null) {
                 val names = GeneralNames(GeneralName(GeneralName.uniformResourceIdentifier, crlUrl))
