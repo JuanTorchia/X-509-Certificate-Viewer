@@ -4,6 +4,7 @@ import com.architect.certviewer.TestPki
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.bouncycastle.asn1.x509.KeyPurposeId
 import java.time.Duration
 import java.time.Instant
 
@@ -12,7 +13,7 @@ class RadarRulesTest {
     private val caKey = TestPki.rsa(2048)
 
     private fun issued(cn: String, daysLeft: Long, key: java.security.KeyPair = TestPki.rsaKey) =
-        TestPki.certificate(cn, notBefore = now.minus(Duration.ofDays(30)), notAfter = now.plus(Duration.ofDays(daysLeft)), key = key, issuerCn = "Radar CA", issuerKey = caKey)
+        TestPki.certificate(cn, notBefore = now.minus(Duration.ofDays(365)), notAfter = now.plus(Duration.ofDays(daysLeft)), key = key, issuerCn = "Radar CA", issuerKey = caKey)
 
     private fun kinds(issues: List<RadarIssue>) = issues.map { it.kind }
 
@@ -49,6 +50,53 @@ class RadarRulesTest {
         assertEquals(listOf(RadarKind.LIFETIME_LIMIT), kinds(RadarRules.analyze(listOf(publicTls(201)), null, now, 30)))
         assertEquals(listOf(RadarKind.AUTOMATION), kinds(RadarRules.analyze(listOf(publicTls(80)), null, now, 30)))
         assertTrue(RadarRules.analyze(listOf(publicTls(47)), null, now, 30).isEmpty())
+    }
+
+    @Test
+    fun scalesTheExpiringThresholdToShortLivedCertificates() {
+        fun sixDay(issuedHoursAgo: Long) = TestPki.certificate(
+            "six-day.example.test",
+            notBefore = now.minus(Duration.ofHours(issuedHoursAgo)),
+            notAfter = now.minus(Duration.ofHours(issuedHoursAgo)).plus(Duration.ofDays(6)),
+            issuerCn = "Radar CA",
+            issuerKey = caKey,
+        )
+        assertTrue(RadarRules.analyze(listOf(sixDay(1)), null, now, 30).isEmpty())
+        assertTrue(RadarRules.analyze(listOf(sixDay(60)), null, now, 30).isEmpty())
+        val last = RadarRules.analyze(listOf(sixDay(108)), null, now, 30).single()
+        assertEquals(RadarKind.EXPIRING, last.kind)
+        assertTrue(last.message, last.message.endsWith("(in 1 days)"))
+        // A 47-day certificate warns at a third of its lifetime, not at the 30-day default.
+        val fortySeven = TestPki.certificate("47.example.test", notBefore = now.minus(Duration.ofDays(10)), notAfter = now.plus(Duration.ofDays(37)), issuerCn = "Radar CA", issuerKey = caKey)
+        assertTrue(RadarRules.analyze(listOf(fortySeven), null, now, 30).isEmpty())
+    }
+
+    @Test
+    fun notesPublicTlsCertificatesThatStillAssertClientAuth() {
+        fun publicTls(issued: Instant, eku: List<KeyPurposeId>, ctLogged: Boolean = true) = TestPki.certificate(
+            "public.example.test",
+            notBefore = issued,
+            notAfter = issued.plus(Duration.ofDays(45)),
+            issuerCn = "Public CA",
+            issuerKey = caKey,
+            sans = listOf("DNS:public.example.test"),
+            ctLogged = ctLogged,
+            extendedKeyUsage = eku,
+        )
+        val both = listOf(KeyPurposeId.id_kp_serverAuth, KeyPurposeId.id_kp_clientAuth)
+
+        val notice = RadarRules.analyze(listOf(publicTls(now, both)), null, now, 30).single()
+        assertEquals(RadarKind.CLIENT_AUTH_NOTICE, notice.kind)
+        assertEquals(RadarSeverity.INFO, notice.kind.severity)
+        assertTrue(notice.message, notice.message.contains("2027-03-15 (Chrome Root Program Policy 1.8 §1.3.2)"))
+        val after = Instant.parse("2027-04-01T00:00:00Z")
+        val warning = RadarRules.analyze(listOf(publicTls(after, both)), null, after, 30).single()
+        assertEquals(RadarKind.CLIENT_AUTH_NOT_ALLOWED, warning.kind)
+        assertEquals(RadarSeverity.WARNING, warning.kind.severity)
+
+        assertTrue(RadarRules.analyze(listOf(publicTls(now, listOf(KeyPurposeId.id_kp_serverAuth))), null, now, 30).isEmpty())
+        assertTrue(RadarRules.analyze(listOf(publicTls(now, both)), null, now, 30, clientAuthNotice = false).isEmpty())
+        assertTrue("private PKI is out of scope", RadarRules.analyze(listOf(publicTls(now, both, ctLogged = false)), null, now, 30).isEmpty())
     }
 
     @Test

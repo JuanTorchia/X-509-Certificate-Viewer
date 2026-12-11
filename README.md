@@ -235,13 +235,14 @@ whole project:
 | Finding | Severity |
 | --- | --- |
 | Expired certificate | Error |
-| Certificate expiring within the threshold (30 days by default) | Warning |
+| Certificate expiring within the threshold (30 days by default, capped at a third of the lifetime so 6-day certificates are not always "expiring") | Warning |
 | Weak key: RSA or DSA under 2048 bits, EC under 256 bits | Warning |
 | PEM chain out of leaf → intermediates → root order (same check as the bundle review) | Warning |
 | Self-signed end-entity certificate (root CAs are not reported) | Info |
 | Password-protected keystore that was not scanned | Info |
 | Public TLS lifetime exceeds the current SC-081 maximum | Error |
 | Lifetime needs renewal automation before a future SC-081 reduction | Warning |
+| Public TLS certificate asserts both serverAuth and clientAuth ([Chrome Root Program Policy 1.8 §1.3.2](https://googlechrome.github.io/chromerootprogram/crp/policy/): serverAuth-only from 2027-03-15) | Info, Warning when issued from 2027-03-15 |
 
 - It scans the certificate and keystore extensions listed above in project
   content (excluded folders and libraries are skipped), in the background, when
@@ -250,10 +251,14 @@ whole project:
 - A keystore is read only when it opens without a password or its password was
   remembered with **Remember password** in the viewer.
 - **Check Revocation** is an explicit network action. It prefers authenticated
-  OCSP when the leaf advertises an OCSP AIA URL and otherwise downloads and
-  verifies a CRL distribution point. Results are cached briefly; every request
-  has a seven-second timeout and a 10 MiB response limit. This CRL fallback is
-  important for issuers such as Let's Encrypt, whose OCSP service ended in 2025.
+  OCSP when the leaf advertises an OCSP AIA URL and downloads and verifies a
+  CRL distribution point when there is no OCSP URL or the responder fails or
+  times out; the result names the method that answered. Results are cached
+  briefly; every request has a seven-second timeout and a 10 MiB response
+  limit. This CRL fallback is important for issuers such as Let's Encrypt,
+  whose OCSP service ended in 2025. Short-lived certificates (at most 7 days,
+  10 before 2026-03-15) without OCSP or CRL are reported as exempt under the
+  CA/B Forum Baseline Requirements instead of a bare unknown.
 See the official [CA/B Forum SC-081 ballot](https://cabforum.org/2025/04/11/ballot-sc081v3-introduce-schedule-of-reducing-validity-and-data-reuse-periods/),
 [RFC 9919 SHA-256 OCSP profile](https://www.rfc-editor.org/rfc/rfc9919.html), and
 [Let's Encrypt OCSP end-of-life notice](https://letsencrypt.org/2025/08/06/ocsp-service-has-reached-end-of-life.html).
@@ -355,6 +360,7 @@ and backed by [`CertViewSettings.kt`](src/main/kotlin/com/architect/certviewer/s
 | --- | --- | --- | --- |
 | Warn about certificates expiring within | Application | 30 days | Drives the viewer validity banner and Certificate Radar warning threshold. |
 | Scan the project when it opens | Application | On | Runs Certificate Radar on local project files and notifies about expiry. |
+| Note public TLS certificates that assert both serverAuth and clientAuth | Application | On | Certificate Radar notice for the Chrome Root Program serverAuth-only requirement (2027-03-15). |
 | Excluded paths | Project | None | Skips project-relative glob patterns such as `build/**`. |
 | Scan `certview-hosts.yaml` when the project opens | Application | Off | Creates outbound TLS handshakes for the listed hosts; remains opt-in. |
 | Occasionally ask for a Marketplace rating | Application | On | Allows at most two prompts, never in the first session. |

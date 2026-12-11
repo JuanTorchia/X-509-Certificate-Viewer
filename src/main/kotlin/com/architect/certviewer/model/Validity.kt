@@ -40,7 +40,7 @@ object Validity {
         val expiry = earliest.notAfter.toInstant()
         val left = days(now, expiry)
         val detail = "\"${label(earliest)}\" expires on ${date(expiry)} (in $left ${if (left == 1L) "day" else "days"})"
-        val expiring = certificates.count { days(now, it.notAfter.toInstant()) <= expiringDays }
+        val expiring = certificates.count { days(now, it.notAfter.toInstant()) <= expiringThreshold(it, expiringDays) }
         if (expiring > 0) {
             return ValiditySummary(
                 ValidityLevel.EXPIRING,
@@ -49,6 +49,13 @@ object Validity {
         }
         return ValiditySummary(ValidityLevel.VALID, if (total == 1) "Valid. $detail." else "All $total certificates are valid. Earliest expiry: $detail.")
     }
+
+    /**
+     * The configured threshold, capped at a third of the certificate lifetime so short-lived certificates (for example
+     * 6-day ACME certificates) are not reported as expiring from the moment they are issued.
+     */
+    fun expiringThreshold(cert: X509Certificate, expiringDays: Int): Double =
+        minOf(expiringDays.toDouble(), Duration.between(cert.notBefore.toInstant(), cert.notAfter.toInstant()).seconds / 86_400.0 / 3)
 
     fun date(instant: Instant): String = DATE.format(instant)
 

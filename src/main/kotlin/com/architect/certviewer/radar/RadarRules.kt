@@ -25,6 +25,9 @@ enum class RadarKind(val severity: RadarSeverity, val title: String) {
     AUTOMATION(RadarSeverity.WARNING, "Renewal automation"),
     REVOKED(RadarSeverity.ERROR, "Revoked"),
     REVOCATION_UNKNOWN(RadarSeverity.WARNING, "Revocation unknown"),
+    REVOCATION_EXEMPT(RadarSeverity.INFO, "Revocation not published"),
+    CLIENT_AUTH_NOTICE(RadarSeverity.INFO, "clientAuth in public TLS"),
+    CLIENT_AUTH_NOT_ALLOWED(RadarSeverity.WARNING, "clientAuth in public TLS"),
     REVOCATION_GOOD(RadarSeverity.INFO, "Revocation good"),
 }
 
@@ -37,7 +40,12 @@ object RadarRules {
     const val MIN_EC_BITS = 256
     const val MIN_DSA_BITS = 2048
 
-    fun analyze(certificates: List<X509Certificate>, pemText: String?, now: Instant, expiringDays: Int): List<RadarIssue> {
+    private const val SERVER_AUTH = "1.3.6.1.5.5.7.3.1"
+    private const val CLIENT_AUTH = "1.3.6.1.5.5.7.3.2"
+    // Chrome Root Program Policy 1.8 §1.3.2: subscriber certificates issued on or after this date must assert only id-kp-serverAuth.
+    val CHROME_SERVER_AUTH_ONLY: Instant = Instant.parse("2027-03-15T00:00:00Z")
+
+    fun analyze(certificates: List<X509Certificate>, pemText: String?, now: Instant, expiringDays: Int, clientAuthNotice: Boolean = true): List<RadarIssue> {
         val issues = mutableListOf<RadarIssue>()
         for (cert in certificates.distinctBy { it.serialNumber to it.issuerX500Principal }) {
             val label = Validity.label(cert)
@@ -46,7 +54,7 @@ object RadarRules {
             when {
                 notAfter < now ->
                     issues += RadarIssue(RadarKind.EXPIRED, label, "Expired on ${Validity.date(notAfter)} (${-daysLeft} days ago)", notAfter)
-                daysLeft <= expiringDays ->
+                daysLeft <= Validity.expiringThreshold(cert, expiringDays) ->
                     issues += RadarIssue(RadarKind.EXPIRING, label, "Expires on ${Validity.date(notAfter)} (in $daysLeft days)", notAfter)
             }
             weakKey(cert)?.let { issues += RadarIssue(RadarKind.WEAK_KEY, label, it, notAfter) }
@@ -67,6 +75,7 @@ object RadarRules {
                     notAfter,
                 )
             }
+            if (clientAuthNotice && lifetime.publicWebPki) clientAuth(cert)?.let { issues += RadarIssue(it.first, label, it.second, notAfter) }
             // A root CA is self-signed by design; only an end-entity certificate signing itself is worth a look.
             if (cert.basicConstraints < 0 && isSelfSigned(cert)) {
                 issues += RadarIssue(RadarKind.SELF_SIGNED, label, "Self-signed end-entity certificate: clients will not trust it without pinning", notAfter)
@@ -78,6 +87,16 @@ object RadarRules {
             }
         }
         return issues
+    }
+
+    private fun clientAuth(cert: X509Certificate): Pair<RadarKind, String>? {
+        val eku = runCatching { cert.extendedKeyUsage.orEmpty() }.getOrDefault(emptyList())
+        if (SERVER_AUTH !in eku || CLIENT_AUTH !in eku) return null
+        return if (cert.notBefore.toInstant() >= CHROME_SERVER_AUTH_ONLY) {
+            RadarKind.CLIENT_AUTH_NOT_ALLOWED to "Public TLS certificate asserts clientAuth; Chrome requires serverAuth-only certificates issued from 2027-03-15 (Chrome Root Program Policy 1.8 §1.3.2)"
+        } else {
+            RadarKind.CLIENT_AUTH_NOTICE to "Public TLS certificate also asserts clientAuth; Chrome requires serverAuth-only certificates issued from 2027-03-15 (Chrome Root Program Policy 1.8 §1.3.2), so renewals will drop clientAuth: use a private CA for mTLS client certificates"
+        }
     }
 
     fun weakKey(cert: X509Certificate): String? {

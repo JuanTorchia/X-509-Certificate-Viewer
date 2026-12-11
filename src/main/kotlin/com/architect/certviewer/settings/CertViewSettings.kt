@@ -15,6 +15,9 @@ class CertViewSettingsState : BaseState() {
     /** "Expiring soon" threshold for the validity banner and the Certificate Radar. */
     var expiringDays by property(Validity.DEFAULT_EXPIRING_DAYS)
     var radarScanOnOpen by property(true)
+
+    /** Radar notice for public TLS certificates that still assert clientAuth (Chrome Root Program Policy 1.8 §1.3.2). */
+    var radarClientAuthNotice by property(true)
     var remoteHostsScanOnOpen by property(false)
 }
 

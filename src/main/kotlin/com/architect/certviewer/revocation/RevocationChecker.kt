@@ -1,5 +1,6 @@
 package com.architect.certviewer.revocation
 
+import com.architect.certviewer.model.PublicTlsLifetimes
 import org.bouncycastle.asn1.x509.AccessDescription
 import org.bouncycastle.asn1.ASN1OctetString
 import org.bouncycastle.asn1.ASN1Primitive
@@ -34,12 +35,13 @@ enum class RevocationStatus { GOOD, REVOKED, UNKNOWN }
 enum class RevocationMethod { OCSP, CRL, NONE }
 data class RevocationResult(val status: RevocationStatus, val method: RevocationMethod, val detail: String, val checkedAt: Instant = Instant.now(), val source: String? = null)
 
-/** Explicit network revocation checks. OCSP is preferred; CRL is the fallback when AIA has no OCSP URL. */
+/** Explicit network revocation checks. OCSP is preferred; the CRL is used when AIA has no OCSP URL or OCSP does not answer. */
 object RevocationChecker {
     private data class Cached(val expires: Instant, val result: RevocationResult)
     private val cache = ConcurrentHashMap<String, Cached>()
     private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(7)).followRedirects(HttpClient.Redirect.NORMAL).build()
     private const val MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+    const val SHORT_LIVED_EXEMPT = "Short-lived certificate: the CA/Browser Forum Baseline Requirements exempt it from OCSP and CRL publication; it expires before a revocation would matter."
 
     fun checkChain(certificates: List<X509Certificate>): List<RevocationResult> = certificates.mapIndexed { index, certificate ->
         if (certificate.subjectX500Principal == certificate.issuerX500Principal) {
@@ -58,17 +60,31 @@ object RevocationChecker {
         cache[key]?.takeIf { it.expires > Instant.now() }?.let { return it.result.copy(detail = "${it.result.detail} (cached)") }
         val ocsp = ocspUrls(certificate).firstOrNull()
         val crl = crlUrls(certificate).firstOrNull()
-        val checked = runCatching {
-            when {
-                ocsp != null -> checkOcsp(certificate, issuer, ocsp)
-                crl != null -> checkCrl(certificate, issuer, crl)
-                else -> result(RevocationStatus.UNKNOWN, RevocationMethod.NONE, "Certificate has neither an OCSP AIA URL nor an HTTP(S) CRL distribution point.")
-            }
-        }.getOrElse { error -> result(RevocationStatus.UNKNOWN, if (ocsp != null) RevocationMethod.OCSP else if (crl != null) RevocationMethod.CRL else RevocationMethod.NONE, error.message ?: error.javaClass.simpleName, ocsp ?: crl) }
+        val checked = checkSources(certificate, issuer, ocsp, crl)
         cache[key] = Cached(Instant.now().plusSeconds(if (checked.status == RevocationStatus.UNKNOWN) 120 else 900), checked)
         if (cache.size > 256) cache.entries.minByOrNull { it.value.expires }?.let { cache.remove(it.key) }
         return checked
     }
+
+    private fun checkSources(certificate: X509Certificate, issuer: X509Certificate, ocsp: String?, crl: String?): RevocationResult {
+        if (ocsp != null) {
+            val viaOcsp = attempt(RevocationMethod.OCSP, ocsp) { checkOcsp(certificate, issuer, ocsp) }
+            if (viaOcsp.status != RevocationStatus.UNKNOWN || crl == null) return viaOcsp
+            // Responders go away (Let's Encrypt ended OCSP in 2025) or time out: the CRL still answers.
+            val viaCrl = attempt(RevocationMethod.CRL, crl) { checkCrl(certificate, issuer, crl) }
+            return viaCrl.copy(detail = "OCSP unavailable (${viaOcsp.detail}); CRL fallback: ${viaCrl.detail}")
+        }
+        if (crl != null) return attempt(RevocationMethod.CRL, crl) { checkCrl(certificate, issuer, crl) }
+        return result(
+            RevocationStatus.UNKNOWN,
+            RevocationMethod.NONE,
+            if (PublicTlsLifetimes.isShortLivedSubscriber(certificate)) SHORT_LIVED_EXEMPT
+            else "Certificate has neither an OCSP AIA URL nor an HTTP(S) CRL distribution point.",
+        )
+    }
+
+    private fun attempt(method: RevocationMethod, url: String, check: () -> RevocationResult): RevocationResult =
+        runCatching(check).getOrElse { error -> result(RevocationStatus.UNKNOWN, method, error.message ?: error.javaClass.simpleName, url) }
 
     private fun checkOcsp(certificate: X509Certificate, issuer: X509Certificate, url: String): RevocationResult {
         val digest = JcaDigestCalculatorProviderBuilder().build().get(AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256, DERNull.INSTANCE))

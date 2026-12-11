@@ -54,6 +54,18 @@ object PublicTlsLifetimes {
         PublicTlsLifetime.Reduction(MARCH_2029, 47),
     ).firstOrNull { it.effective > issued && validityDays > it.maximumDays }
 
+    /**
+     * Baseline Requirements "Short-lived Subscriber Certificate" (section 1.6.1): validity period of at most 10 days when
+     * issued before 2026-03-15 and at most 7 days from then on. Such certificates are exempt from OCSP and CRL pointers.
+     */
+    fun isShortLivedSubscriber(cert: X509Certificate): Boolean {
+        if (cert.basicConstraints >= 0) return false
+        val issued = cert.notBefore.toInstant()
+        // Baseline Requirements validity periods include both notBefore and notAfter.
+        val seconds = Duration.between(issued, cert.notAfter.toInstant()).seconds + 1
+        return seconds <= (if (issued < MARCH_2026) 10 else 7) * 86_400L
+    }
+
     /** Conservative WebPKI detection: CT-logged, non-CA TLS certificate. Private PKI is not classified as public. */
     fun isPublicTlsSubscriber(cert: X509Certificate): Boolean {
         if (cert.basicConstraints >= 0 || cert.getExtensionValue(SCT_LIST_OID) == null) return false

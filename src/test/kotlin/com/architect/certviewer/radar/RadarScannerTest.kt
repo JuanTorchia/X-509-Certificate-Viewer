@@ -28,7 +28,7 @@ class RadarScannerTest : BasePlatformTestCase() {
     }
 
     fun testReadsKeystoresOnlyWithARememberedPassword() {
-        val expiring = TestPki.certificate("store.example.test", notAfter = Instant.now().plus(Duration.ofDays(10)), ca = true)
+        val expiring = TestPki.certificate("store.example.test", notBefore = Instant.now().minus(Duration.ofDays(365)), notAfter = Instant.now().plus(Duration.ofDays(10)), ca = true)
         val store = binaryFile("store.p12", keystore(expiring))
 
         val locked = RadarScanner(project, 30, emptyList()).scan(EmptyProgressIndicator())

@@ -1,6 +1,7 @@
 package com.architect.certviewer.model
 
 import com.architect.certviewer.asn1.Der
+import com.architect.certviewer.asn1.Oids
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.interfaces.DSAPublicKey
@@ -38,8 +39,13 @@ object PublicKeys {
     fun describe(key: PublicKey): String = when (key) {
         is EdECPublicKey -> key.params.name
         is XECPublicKey -> (key.params as? NamedParameterSpec)?.name ?: key.algorithm
-        else -> bits(key)?.let { "${key.algorithm} $it bits" } ?: key.algorithm
+        else -> bits(key)?.let { "${key.algorithm} $it bits" } ?: spkiAlgorithmName(key.encoded) ?: key.algorithm
     }
+
+    // ML-DSA and SLH-DSA keys carry their parameter set only in the SPKI OID; older runtimes report the raw OID as the algorithm.
+    private fun spkiAlgorithmName(spki: ByteArray?): String? = runCatching {
+        Oids.signatureAlgorithm(Der.parse(spki!!).children().first().children().first().oid())
+    }.getOrNull()
 
     fun fromSpki(spki: ByteArray): PublicKey? = ALGORITHMS.firstNotNullOfOrNull { algorithm ->
         runCatching { KeyFactory.getInstance(algorithm).generatePublic(X509EncodedKeySpec(spki)) }.getOrNull()

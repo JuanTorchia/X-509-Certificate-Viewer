@@ -27,6 +27,11 @@ class CertViewConfigurable(private val project: Project) : BoundConfigurable("Ce
                         .bindSelected(state::radarScanOnOpen)
                 }
                 row {
+                    checkBox("Note public TLS certificates that assert both serverAuth and clientAuth")
+                        .bindSelected(state::radarClientAuthNotice)
+                        .comment("Chrome Root Program Policy 1.8 (§1.3.2) requires serverAuth-only certificates issued from 2027-03-15: informational before that date, a warning after it.")
+                }
+                row {
                     label("Excluded paths for this project (glob patterns relative to the project directory, one per line):")
                 }
                 row {

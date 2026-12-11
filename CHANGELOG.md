@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.9.0 - 2026-12-11
+
+### Added
+
+- Name ML-DSA-44/65/87 (2.16.840.1.101.3.4.3.17-19) and the twelve SLH-DSA
+  parameter sets (2.16.840.1.101.3.4.3.20-31) for signatures and public keys in
+  certificates, CSRs, CRLs and the ASN.1 view. Requests signed with an
+  algorithm the IDE runtime cannot verify show "Signature Not Checked" instead
+  of "Bad Signature".
+- Certificate Radar notes public TLS certificates that assert both serverAuth
+  and clientAuth. Chrome Root Program Policy 1.8 §1.3.2 requires subscriber
+  certificates issued on or after 2027-03-15 to assert only serverAuth: the
+  finding is informational before that date and a warning after it, and can be
+  turned off in Settings.
+
+### Fixed
+
+- Check Revocation falls back to the CRL distribution point when the OCSP
+  responder fails, times out or answers unknown, and the result names the
+  method that answered.
+- The "expiring soon" threshold is capped at a third of the certificate
+  lifetime, so freshly issued 6-day certificates are no longer always
+  expiring. Short-lived certificates without OCSP or CRL are reported as exempt
+  under the CA/B Forum Baseline Requirements instead of a bare unknown.
+
 ## 1.8.4 - 2026-12-09
 
 ### Fixed

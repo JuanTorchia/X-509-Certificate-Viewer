@@ -49,6 +49,13 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.0</b></p>
+    <ul>
+      <li>Check Revocation falls back to the CRL when the OCSP responder fails or times out, and names the method that answered.</li>
+      <li>Short-lived certificates (for example 6-day ACME certificates) are no longer always "Expiring soon": the threshold is capped at a third of the lifetime. Without OCSP or CRL they are reported as exempt under the CA/B Forum Baseline Requirements.</li>
+      <li>Name ML-DSA-44/65/87 and every SLH-DSA parameter set in certificates, CSRs, CRLs and the ASN.1 view, for both signatures and public keys.</li>
+      <li>Certificate Radar notes public TLS certificates that still assert clientAuth: the Chrome Root Program requires serverAuth-only certificates issued from 2027-03-15. The notice can be turned off in Settings.</li>
+    </ul>
     <p><b>1.8.4</b></p>
     <ul>
       <li>Keep signed release validation deterministic on GitHub-hosted runners whose unprivileged namespace policy suspends sandboxed JCEF, without changing the installed plugin's browser settings.</li>

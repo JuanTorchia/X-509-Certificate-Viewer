@@ -17,7 +17,11 @@ class CertificateRequest(
     val signatureValid: Boolean?,
     val subjectAlternativeNames: List<String>,
     val encoded: ByteArray,
-)
+) {
+    /** The key as the JDK describes it, or its SPKI algorithm name when the runtime cannot load it (ML-DSA, SLH-DSA on Java 21). */
+    val publicKeyDescription: String
+        get() = publicKey?.let(PublicKeys::describe) ?: Oids.name(publicKeyAlgorithmOid) ?: publicKeyAlgorithmOid
+}
 
 object CertificateRequests {
     fun parse(der: ByteArray): CertificateRequest {
@@ -41,8 +45,10 @@ object CertificateRequests {
     private fun verify(algorithmOid: String, key: PublicKey, signed: ByteArray, signature: ByteArray): Boolean? {
         // RSASSA-PSS needs its parameters decoded first; report it as not checked rather than invalid.
         val name = Oids.signatureAlgorithm(algorithmOid)?.takeIf { it != "RSASSA-PSS" } ?: return null
+        // An algorithm the runtime does not implement is not checked, rather than reported as a bad signature.
+        val verifier = runCatching { Signature.getInstance(name) }.getOrNull() ?: return null
         return runCatching {
-            Signature.getInstance(name).run {
+            verifier.run {
                 initVerify(key)
                 update(signed)
                 verify(signature)
