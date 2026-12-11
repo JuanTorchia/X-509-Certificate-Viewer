@@ -38,7 +38,7 @@ class PostQuantumAlgorithmsTest {
     @Test
     fun namesSignatureAndPublicKeyOfCertificates() {
         cases.forEach { (file, name) ->
-            val cert = factory().generateCertificate(ByteArrayInputStream(resource("$file-ca.pem"))) as X509Certificate
+            val cert = factory().generateCertificate(ByteArrayInputStream(resource("$file-ca.crt"))) as X509Certificate
             assertEquals(file, name, Oids.signatureAlgorithm(cert.sigAlgOID))
             assertEquals(file, name, PublicKeys.describe(cert.publicKey))
             val labels = flatten(Asn1Tree.build(cert.encoded))
