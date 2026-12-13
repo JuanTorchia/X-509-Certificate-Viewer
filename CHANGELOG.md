@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.9.1 - 2026-12-13
+
+### Fixed
+
+- PKCS#12 stores protected with an RFC 9579 PBMAC1 MAC (OpenSSL 3.4+
+  `-pbmac1_pbkdf2`, `keytool` with `keystore.pkcs12.macAlgorithm` set to
+  PBMAC1, and the JDK 28 default) open with the right password instead of
+  reporting "Wrong password" on IDE runtimes older than JDK 26. The MAC is
+  verified before the store is decrypted, and a PBMAC1 key shorter than the
+  HMAC output is refused. A MAC that cannot be verified is reported as an
+  unsupported MAC, not as a wrong password, and the store details name the
+  PBMAC1 algorithms.
+
 ## 1.9.0 - 2026-12-11
 
 ### Added

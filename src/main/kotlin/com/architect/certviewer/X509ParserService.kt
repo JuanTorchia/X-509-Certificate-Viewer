@@ -1,5 +1,6 @@
 package com.architect.certviewer
 
+import com.architect.certviewer.settings.Pkcs12Pbmac1
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import java.io.ByteArrayInputStream
@@ -63,7 +64,13 @@ class X509ParserService {
 
         val certs = mutableListOf<X509Certificate>()
         val ks = java.security.KeyStore.getInstance(type)
-        ks.load(ByteArrayInputStream(data), password)
+        try {
+            ks.load(ByteArrayInputStream(data), password)
+        } catch (e: java.io.IOException) {
+            // JDKs before 26 cannot verify an RFC 9579 PBMAC1 MAC: check it here, then let the JDK decrypt.
+            if (type != "PKCS12" || password == null || !Pkcs12Pbmac1.isPbmac1(data)) throw e
+            ks.load(ByteArrayInputStream(Pkcs12Pbmac1.verifyAndStrip(data, password)), password)
+        }
         val aliases = ks.aliases()
         while (aliases.hasMoreElements()) {
             val alias = aliases.nextElement()

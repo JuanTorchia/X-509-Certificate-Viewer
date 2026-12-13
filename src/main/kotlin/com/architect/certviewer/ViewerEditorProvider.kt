@@ -190,6 +190,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
             is KeystoreResult.Opened -> showKeystore(result.certificates, result.remembered, result.algorithms)
             KeystoreResult.Cancelled -> view.displayError("Input cancelled by user")
             KeystoreResult.WrongPassword -> view.displayError("Wrong password or invalid Keystore ($keystoreType) file")
+            is KeystoreResult.UnsupportedMac -> view.displayError("Unsupported $keystoreType MAC, the password could not be checked: ${result.reason}")
         }
     }
 
