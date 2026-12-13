@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.9.3 - 2026-12-13
+
+### Fixed
+
+- `BEGIN TRUSTED CERTIFICATE` PEM blocks (`openssl x509 -addtrust`, RHEL's
+  `ca-bundle.trust.crt`) open in the viewer. The trust settings OpenSSL
+  appends after the certificate made the whole block unreadable; CertView now
+  reads the certificate and ignores them.
+- The PEM bundle review checks up to 1,000 certificates instead of the first
+  100, so system trust bundles such as `/etc/ssl/certs/ca-certificates.crt`
+  are reviewed in full.
+
+### Tests
+
+- Brainpool, RSA-PSS, Ed25519 and Ed448 certificates in one chain, a 150
+  certificate bundle, an unreadable certificate between readable ones, UTF-8
+  names with several CNs and a negative serial number.
+
 ## 1.9.2 - 2026-12-13
 
 ### Added

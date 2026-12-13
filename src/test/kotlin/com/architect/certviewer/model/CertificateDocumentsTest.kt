@@ -57,6 +57,46 @@ class CertificateDocumentsTest {
         assertFalse(CertificateDocuments.hasRecognisedPemBlock("-----BEGIN RSA PRIVATE KEY-----"))
     }
 
+    @Test
+    fun readsTrustedCertificateWithoutItsTrustSettings() {
+        val trusted = CertificateDocuments.parse(interop("trusted-certificate.pem")) as CertificateDocument.Certificates
+        val plain = CertificateDocuments.parse(interop("brainpool.pem")) as CertificateDocument.Certificates
+        assertEquals(plain.certificates, trusted.certificates)
+        assertSubjects(listOf("CN=leaf.example.test"), CertificateDocuments.parse(TestPki.pem("TRUSTED CERTIFICATE", leaf.encoded).toByteArray()))
+    }
+
+    @Test
+    fun readsBrainpoolRsaPssEd25519AndEd448Certificates() {
+        assertSubjects(
+            listOf("CN=ed25519.example", "CN=brainpool.example", "CN=rsa-pss.example", "CN=ed448.example"),
+            CertificateDocuments.parse(interop("mixed-algorithms.pem")),
+        )
+    }
+
+    @Test
+    fun readsBundlesLargerThanOneHundredCertificates() {
+        val bundle = String(interop("brainpool.pem")).repeat(150).toByteArray()
+        assertEquals(150, (CertificateDocuments.parse(bundle) as CertificateDocument.Certificates).certificates.size)
+    }
+
+    @Test
+    fun skipsAnUnreadableCertificateAndKeepsTheRest() {
+        val broken = "-----BEGIN CERTIFICATE-----\nMAMCAQA=\n-----END CERTIFICATE-----\n"
+        val text = String(interop("brainpool.pem")) + broken + String(interop("rsa-pss.pem"))
+        assertSubjects(listOf("CN=brainpool.example", "CN=rsa-pss.example"), CertificateDocuments.parse(text.toByteArray()))
+    }
+
+    @Test
+    fun keepsUtf8NamesEveryCommonNameAndNegativeSerials() {
+        val netlock = (CertificateDocuments.parse(interop("netlock-arany-class-gold.pem")) as CertificateDocument.Certificates).certificates.single()
+        assertTrue(netlock.subjectX500Principal.name.startsWith("CN=NetLock Arany (Class Gold) Főtanúsítvány,OU=Tanúsítványkiadók"))
+        val named = (CertificateDocuments.parse(interop("utf8-names.pem")) as CertificateDocument.Certificates).certificates.single()
+        assertEquals("L=São Paulo,OU=Señal & Co.,O=Ñandú S.A.,CN=www.ñandú.example,CN=Müñoz", named.subjectX500Principal.name)
+        assertEquals("-3039", named.serialNumber.toString(16).uppercase())
+    }
+
+    private fun interop(name: String): ByteArray = requireNotNull(javaClass.getResourceAsStream("/interop/$name")) { name }.use { it.readBytes() }
+
     private fun assertSubjects(expected: List<String>, document: CertificateDocument?) {
         val certificates = (document as CertificateDocument.Certificates).certificates
         assertEquals(expected, certificates.map { it.subjectX500Principal.name })

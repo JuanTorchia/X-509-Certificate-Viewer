@@ -1,6 +1,7 @@
 package com.architect.certviewer.model
 
 import com.architect.certviewer.X509ParserService
+import com.architect.certviewer.asn1.Der
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
@@ -21,7 +22,8 @@ sealed interface CertificateDocument {
  */
 object CertificateDocuments {
     private val PEM_BLOCK = Regex("-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
-    private val CERTIFICATE_TYPES = setOf("CERTIFICATE", "X509 CERTIFICATE", "TRUSTED CERTIFICATE")
+    private const val TRUSTED_CERTIFICATE_TYPE = "TRUSTED CERTIFICATE"
+    private val CERTIFICATE_TYPES = setOf("CERTIFICATE", "X509 CERTIFICATE", TRUSTED_CERTIFICATE_TYPE)
     private val PKCS7_TYPES = setOf("PKCS7", "PKCS #7 SIGNED DATA", "CERTIFICATE CHAIN")
     private val REQUEST_TYPES = setOf("CERTIFICATE REQUEST", "NEW CERTIFICATE REQUEST")
     private const val CRL_TYPE = "X509 CRL"
@@ -47,8 +49,11 @@ object CertificateDocuments {
     private fun parsePem(text: String): CertificateDocument? {
         val factory = CertificateFactory.getInstance("X.509")
         val blocks = PEM_BLOCK.findAll(text).map { it.groupValues[1] to it.groupValues[2] }.toList()
-        fun decoded(types: Set<String>) = blocks.filter { it.first in types }.mapNotNull { (_, body) ->
-            runCatching { Base64.getMimeDecoder().decode(body.trim()) }.getOrNull()
+        fun decoded(types: Set<String>) = blocks.filter { it.first in types }.mapNotNull { (type, body) ->
+            runCatching {
+                val der = Base64.getMimeDecoder().decode(body.trim())
+                if (type == TRUSTED_CERTIFICATE_TYPE) withoutTrustSettings(der) else der
+            }.getOrNull()
         }
 
         val certificates = decoded(CERTIFICATE_TYPES + PKCS7_TYPES).flatMap { certificates(factory, it) }
@@ -59,6 +64,9 @@ object CertificateDocuments {
         if (crls.isNotEmpty()) return CertificateDocument.RevocationLists(crls)
         return null
     }
+
+    /** OpenSSL's TRUSTED CERTIFICATE (`openssl x509 -addtrust`, RHEL's ca-bundle.trust.crt) appends its trust settings after the certificate. */
+    private fun withoutTrustSettings(der: ByteArray): ByteArray = Der.readAll(der, 0, der.size).first().encoded
 
     // generateCertificates reads a single certificate, a sequence of them, or a PKCS#7 SignedData bundle.
     private fun certificates(factory: CertificateFactory, der: ByteArray): List<X509Certificate> =

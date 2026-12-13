@@ -31,7 +31,8 @@ data class CompanionFile(val fileName: String, val text: String)
  * keys are never decrypted and no password is asked for. Mirrors the CertView VS Code bundle review.
  */
 object PemBundleReview {
-    const val MAX_CERTIFICATES = 100
+    // System trust bundles hold 100-450 certificates.
+    const val MAX_CERTIFICATES = 1_000
 
     private val PEM_BLOCK = Regex("-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
     private val PRIVATE_KEY_TYPE = Regex("(?:^| )PRIVATE KEY$")

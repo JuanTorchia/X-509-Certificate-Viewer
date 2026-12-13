@@ -51,6 +51,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.3</b></p>
+    <ul>
+      <li><code>BEGIN TRUSTED CERTIFICATE</code> PEM blocks (<code>openssl x509 -addtrust</code>, RHEL's <code>ca-bundle.trust.crt</code>) open in the viewer instead of showing nothing.</li>
+      <li>The PEM bundle review checks up to 1,000 certificates, so system trust bundles are reviewed in full.</li>
+    </ul>
     <p><b>1.9.2</b></p>
     <ul>
       <li>Help | CertView X.509: Star on GitHub / Report Issue opens the repository, the issue tracker or GitHub Discussions.</li>
