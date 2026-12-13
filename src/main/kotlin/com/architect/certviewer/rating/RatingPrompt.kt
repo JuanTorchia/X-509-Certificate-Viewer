@@ -26,7 +26,7 @@ class RatingPromptState : BaseState() {
     var done by property(false)
 }
 
-/** Counts days with a successfully displayed file and, rarely, asks for a Marketplace rating. */
+/** Counts days with a successfully displayed file and, rarely, asks for a Marketplace rating or a GitHub star. */
 @Service(Service.Level.APP)
 @State(name = "CertViewRatingPrompt", storages = [Storage("certview.xml")])
 class RatingPrompt : SimplePersistentStateComponent<RatingPromptState>(RatingPromptState()) {
@@ -48,15 +48,20 @@ class RatingPrompt : SimplePersistentStateComponent<RatingPromptState>(RatingPro
     private fun show(project: Project) {
         var answered = false
         val notification = NotificationGroupManager.getInstance().getNotificationGroup(NOTIFICATION_GROUP)
-            .createNotification("Is CertView X.509 useful to you? A Marketplace rating helps other developers find it.", NotificationType.INFORMATION)
+            .createNotification("Is CertView X.509 useful to you? A Marketplace rating or a GitHub star helps other developers find it.", NotificationType.INFORMATION)
         fun answer(answer: RatingAnswer, notification: Notification) {
             answered = true
             answer(answer)
             notification.expire()
-            if (answer == RatingAnswer.RATE) BrowserUtil.browse(REVIEW_URL)
+            when (answer) {
+                RatingAnswer.RATE -> BrowserUtil.browse(REVIEW_URL)
+                RatingAnswer.STAR -> BrowserUtil.browse(REPO_URL)
+                else -> Unit
+            }
         }
         notification
             .addAction(NotificationAction.createSimple("Rate") { answer(RatingAnswer.RATE, notification) })
+            .addAction(NotificationAction.createSimple("Star on GitHub") { answer(RatingAnswer.STAR, notification) })
             .addAction(NotificationAction.createSimple("Later") { answer(RatingAnswer.LATER, notification) })
             .addAction(NotificationAction.createSimple("Don't ask again") { answer(RatingAnswer.NEVER, notification) })
             .whenExpired { if (!answered) answer(RatingAnswer.DISMISSED) }
@@ -88,6 +93,7 @@ class RatingPrompt : SimplePersistentStateComponent<RatingPromptState>(RatingPro
 
     companion object {
         const val NOTIFICATION_GROUP = "CertView X.509"
+        const val REPO_URL = "https://github.com/JuanTorchia/X-509-Certificate-Viewer"
         const val REVIEW_URL = "https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer/reviews"
 
         fun getInstance(): RatingPrompt = service()

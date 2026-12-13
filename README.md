@@ -5,6 +5,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/JuanTorchia/X-509-Certificate-Viewer/intellij-build.yml?branch=main&style=flat-square&label=build)](https://github.com/JuanTorchia/X-509-Certificate-Viewer/actions/workflows/intellij-build.yml)
 [![Security & Quality](https://img.shields.io/github/actions/workflow/status/JuanTorchia/X-509-Certificate-Viewer/security-quality.yml?branch=main&style=flat-square&label=security)](https://github.com/JuanTorchia/X-509-Certificate-Viewer/actions/workflows/security-quality.yml)
 [![UI Integration](https://img.shields.io/github/actions/workflow/status/JuanTorchia/X-509-Certificate-Viewer/ui-integration.yml?branch=main&style=flat-square&label=ui%20integration)](https://github.com/JuanTorchia/X-509-Certificate-Viewer/actions/workflows/ui-integration.yml)
+[![GitHub stars](https://img.shields.io/github/stars/JuanTorchia/X-509-Certificate-Viewer?style=flat-square&logo=github&label=Star%20on%20GitHub)](https://github.com/JuanTorchia/X-509-Certificate-Viewer)
 [![License](https://img.shields.io/github/license/JuanTorchia/X-509-Certificate-Viewer?style=flat-square)](LICENSE)
 
 Inspect certificates, certificate requests, revocation lists, PEM chains, and
@@ -14,7 +15,7 @@ Java keystores inside JetBrains IDEs without switching to OpenSSL or keytool.
 · [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=gmm.certview)
 · [Open VSX](https://open-vsx.org/extension/gmm/certview)
 · [Product page](https://gmmhub.net/products/certview-jetbrains)
-· [Star the repo](https://github.com/JuanTorchia/X-509-Certificate-Viewer)
+· [Star on GitHub](https://github.com/JuanTorchia/X-509-Certificate-Viewer)
 · [Report an issue](https://github.com/JuanTorchia/X-509-Certificate-Viewer/issues)
 · [Contribute](CONTRIBUTING.md)
 · [Wiki](https://github.com/JuanTorchia/X-509-Certificate-Viewer/wiki)

@@ -52,9 +52,9 @@ class RatingPromptPolicyTest {
     }
 
     @Test
-    fun rateAndNeverStopForGood() {
+    fun rateStarAndNeverStopForGood() {
         val now = start.plus(Duration.ofDays(20))
-        for (answer in listOf(RatingAnswer.RATE, RatingAnswer.NEVER)) {
+        for (answer in listOf(RatingAnswer.RATE, RatingAnswer.STAR, RatingAnswer.NEVER)) {
             val state = RatingPromptPolicy.applyAnswer(usedOn(5), answer, now)
             assertTrue(state.done)
             assertFalse(RatingPromptPolicy.shouldPrompt(state, false, false, now.plus(Duration.ofDays(365))))
