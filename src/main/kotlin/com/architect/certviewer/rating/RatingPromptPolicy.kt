@@ -14,7 +14,7 @@ data class RatingState(
     val done: Boolean = false,
 )
 
-enum class RatingAnswer { RATE, LATER, NEVER, DISMISSED }
+enum class RatingAnswer { RATE, STAR, LATER, NEVER, DISMISSED }
 
 object RatingPromptPolicy {
     /** Distinct days with a successfully displayed file required before asking. */
@@ -40,7 +40,7 @@ object RatingPromptPolicy {
     fun applyAnswer(state: RatingState, answer: RatingAnswer, now: Instant): RatingState {
         val shown = state.copy(promptCount = state.promptCount + 1)
         return when (answer) {
-            RatingAnswer.RATE, RatingAnswer.NEVER -> shown.copy(done = true)
+            RatingAnswer.RATE, RatingAnswer.STAR, RatingAnswer.NEVER -> shown.copy(done = true)
             RatingAnswer.LATER, RatingAnswer.DISMISSED -> shown.copy(snoozedUntil = now + Duration.ofDays(SNOOZE_DAYS))
         }
     }

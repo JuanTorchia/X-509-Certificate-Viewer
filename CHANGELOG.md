@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.2 - 2026-12-13
+
+### Added
+
+- Help | CertView X.509: Star on GitHub / Report Issue opens the repository,
+  the issue tracker or GitHub Discussions.
+- The rating notification also offers Star on GitHub. It keeps the same
+  timing (at most twice, after five days of use over two weeks, never in the
+  first session) and the Later and Don't ask again choices.
+
 ## 1.9.1 - 2026-12-13
 
 ### Fixed

@@ -6,6 +6,8 @@
     <description><![CDATA[
     Inspect X.509 certificates and Java keystores, and validate cert-manager resources, directly inside IntelliJ-based IDEs.
     <br/><br/>
+    <a href="https://github.com/JuanTorchia/X-509-Certificate-Viewer">Open source on GitHub</a>. If it helps you, a star helps others find it.
+    <br/><br/>
     CertView X.509 keeps local certificate inspection close to Java,
     PKI, digital identity, signing, and secure backend work. Open certificate
     and keystore files from the Project view and review the metadata developers
@@ -49,6 +51,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.2</b></p>
+    <ul>
+      <li>Help | CertView X.509: Star on GitHub / Report Issue opens the repository, the issue tracker or GitHub Discussions.</li>
+      <li>The occasional rating notification also offers Star on GitHub. Its timing is unchanged, and Later and Don't ask again still work.</li>
+    </ul>
     <p><b>1.9.1</b></p>
     <ul>
       <li>PKCS#12 stores with an RFC 9579 PBMAC1 MAC (OpenSSL 3.4+ <code>-pbmac1_pbkdf2</code>, the upcoming JDK 28 <code>keytool</code> default) open with the right password instead of reporting "Wrong password". A MAC that cannot be verified is reported as unsupported, not as a wrong password.</li>
@@ -263,6 +270,13 @@
                 text="Support CertView X.509..." 
                 description="Open sponsorship page"
                 icon="AllIcons.Actions.Suspend">
+            <add-to-group group-id="HelpMenu" anchor="last"/>
+        </action>
+        <action id="com.architect.certviewer.GitHubLinks"
+                class="com.architect.certviewer.GitHubLinksAction"
+                text="CertView X.509: Star on GitHub / Report Issue..."
+                description="Star the CertView X.509 repository, report an issue or ask a question on GitHub"
+                icon="AllIcons.Vcs.Vendors.Github">
             <add-to-group group-id="HelpMenu" anchor="last"/>
         </action>
     </actions>
