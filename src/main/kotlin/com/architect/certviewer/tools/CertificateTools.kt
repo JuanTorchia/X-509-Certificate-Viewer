@@ -58,6 +58,7 @@ object CertificateSources {
                 is KeystoreResult.Opened -> LoadResult.Loaded(result.certificates)
                 KeystoreResult.Cancelled -> LoadResult.Failed("Cancelled.")
                 KeystoreResult.WrongPassword -> LoadResult.Failed("Wrong password or invalid $type keystore.")
+                is KeystoreResult.UnsupportedMac -> LoadResult.Failed("Unsupported $type MAC, the password could not be checked: ${result.reason}.")
             }
         }
         val document = CertificateDocuments.parse(content) as? CertificateDocument.Certificates

@@ -11,6 +11,9 @@ sealed interface KeystoreResult {
     class Opened(val certificates: List<X509Certificate>, val remembered: Boolean, val algorithms: Pkcs12Algorithms? = null) : KeystoreResult
     object Cancelled : KeystoreResult
     object WrongPassword : KeystoreResult
+
+    /** The store's MAC cannot be verified here, so the password cannot be checked either. */
+    class UnsupportedMac(val reason: String) : KeystoreResult
 }
 
 /**
@@ -18,10 +21,18 @@ sealed interface KeystoreResult {
  * Call off the EDT; the prompt is shown on the EDT. Passwords are zeroed after use.
  */
 object KeystoreOpener {
-    fun open(file: VirtualFile, content: ByteArray, type: String, prompt: Boolean = true): KeystoreResult {
+    fun open(file: VirtualFile, content: ByteArray, type: String, prompt: Boolean = true): KeystoreResult = try {
+        openChecked(file, content, type, prompt)
+    } catch (e: UnsupportedPkcs12MacException) {
+        KeystoreResult.UnsupportedMac(e.message ?: "Unsupported MAC")
+    }
+
+    private fun openChecked(file: VirtualFile, content: ByteArray, type: String, prompt: Boolean): KeystoreResult {
         val parser = service<X509ParserService>()
         fun tryParse(password: CharArray?) = try {
             parser.parseKeystore(content, password, type).takeIf { it.isNotEmpty() }
+        } catch (e: UnsupportedPkcs12MacException) {
+            throw e
         } catch (e: Exception) {
             null
         }

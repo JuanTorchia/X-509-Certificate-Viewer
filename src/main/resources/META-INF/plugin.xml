@@ -49,6 +49,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.1</b></p>
+    <ul>
+      <li>PKCS#12 stores with an RFC 9579 PBMAC1 MAC (OpenSSL 3.4+ <code>-pbmac1_pbkdf2</code>, the upcoming JDK 28 <code>keytool</code> default) open with the right password instead of reporting "Wrong password". A MAC that cannot be verified is reported as unsupported, not as a wrong password.</li>
+    </ul>
     <p><b>1.9.0</b></p>
     <ul>
       <li>Check Revocation falls back to the CRL when the OCSP responder fails or times out, and names the method that answered.</li>

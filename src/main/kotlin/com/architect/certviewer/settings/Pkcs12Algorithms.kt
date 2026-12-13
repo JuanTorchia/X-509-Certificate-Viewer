@@ -4,6 +4,7 @@ import com.architect.certviewer.asn1.Der
 import com.architect.certviewer.asn1.DerElement
 import org.bouncycastle.asn1.ASN1Encoding
 import org.bouncycastle.asn1.ASN1InputStream
+import org.bouncycastle.asn1.pkcs.Pfx
 
 data class Pkcs12Algorithms(val encryption: List<String>, val mac: String?, val legacy: Boolean)
 
@@ -42,9 +43,14 @@ object Pkcs12AlgorithmInspector {
         val algorithms = linkedSetOf<String>()
         visit(root, algorithms)
         val encryption = algorithms.toList()
-        val mac = macOid?.let { names[it] ?: it }
+        val mac = if (macOid == Pkcs12Pbmac1.OID) pbmac1Name(data) else macOid?.let { names[it] ?: it }
         Pkcs12Algorithms(encryption, mac, encryption.any { it.contains("RC2-40") || it.contains("3DES") || it.contains("SHA-1") } || mac == "SHA-1")
     }.getOrNull()
+
+    private fun pbmac1Name(data: ByteArray): String = runCatching {
+        val params = Pkcs12Pbmac1.params(Pfx.getInstance(data).macData.mac.algorithmId)
+        "PBMAC1 (PBKDF2-HMAC-${params.prf ?: "unknown"}, HMAC-${params.hmac ?: "unknown"})"
+    }.getOrDefault("PBMAC1")
 
     private fun visit(element: DerElement, algorithms: MutableSet<String>) {
         if (element.constructed) {

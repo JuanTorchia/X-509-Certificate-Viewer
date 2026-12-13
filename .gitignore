@@ -51,4 +51,5 @@ Thumbs.db
 
 # Public certificate fixtures (no private keys; tests generate keys at runtime)
 !src/test/resources/bundles/*.pem
+!src/test/resources/pkcs12/*.p12
 !examples/certificates/*.pem
