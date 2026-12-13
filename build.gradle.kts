@@ -53,7 +53,7 @@ dependencies {
 
     // Security updates for the isolated IntelliJ Starter/Driver test harness.
     add("integrationTestImplementation", platform("com.fasterxml.jackson:jackson-bom:2.23.0"))
-    add("integrationTestImplementation", platform("io.netty:netty-bom:4.2.21.Final"))
+    add("integrationTestImplementation", platform("io.netty:netty-bom:4.2.22.Final"))
     add("integrationTestImplementation", platform("io.opentelemetry:opentelemetry-bom:1.68.0"))
     add("integrationTestImplementation", "com.google.guava:guava:33.8.0-jre")
     add("integrationTestImplementation", "org.bouncycastle:bcpkix-jdk18on:1.87")
