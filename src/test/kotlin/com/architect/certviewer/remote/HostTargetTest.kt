@@ -30,6 +30,31 @@ class HostTargetTest {
     }
 
     @Test
+    fun acceptsInternationalizedNamesAndKeepsThemReadable() {
+        val target = HostTarget.parse("https://bücher.de:8443/")
+        assertEquals("bücher.de:8443", target.display)
+        assertEquals("bücher.de-8443", target.fileBaseName)
+        assertEquals("españa.example:443", HostTarget.parse("españa.example.").display)
+        assertEquals("xn--bcher-kva.de:443", HostTarget.parse("xn--bcher-kva.de").display)
+    }
+
+    @Test
+    fun rejectsInvalidInternationalizedNames() {
+        for (name in listOf("bü cher.de", "bücher..de", "${"ü".repeat(64)}.de")) {
+            val message = assertThrows(name, IllegalArgumentException::class.java) { HostTarget.parse(name) }.message
+            assertEquals("\"$name\" is not a valid host name or IP address", message)
+        }
+    }
+
+    @Test
+    fun rejectsCharactersThatWouldResolveToAnotherDomain() {
+        for (name in listOf("straße.de", "σας.gr", "a\u200Db.example")) {
+            val message = assertThrows(name, IllegalArgumentException::class.java) { HostTarget.parse(name) }.message!!
+            assertTrue(message, message.contains("xn--"))
+        }
+    }
+
+    @Test
     fun displaysAndNamesFiles() {
         assertEquals("[2001:db8::1]:443", HostTarget("2001:db8::1", 443).display)
         assertEquals("2001_db8__1-443", HostTarget("2001:db8::1", 443).fileBaseName)
@@ -46,6 +71,19 @@ class HostnameMatchTest {
         assertFalse(HostnameMatch.dnsMatches("a.b.example.com", "*.example.com"))
         assertFalse(HostnameMatch.dnsMatches("example.com", "*.com"))
         assertTrue(HostnameMatch.dnsMatches("example.com", "EXAMPLE.com"))
+    }
+
+    @Test
+    fun matchesInternationalizedNamesAgainstPunycodeEntries() {
+        assertTrue(HostnameMatch.dnsMatches("bücher.de", "xn--bcher-kva.de"))
+        assertTrue(HostnameMatch.dnsMatches("BÜCHER.de.", "XN--BCHER-KVA.de"))
+        assertTrue(HostnameMatch.dnsMatches("shop.bücher.de", "*.xn--bcher-kva.de"))
+        assertTrue(HostnameMatch.dnsMatches("bücher.example.com", "*.example.com"))
+        assertFalse(HostnameMatch.dnsMatches("bücher.de", "bucher.de"))
+
+        val verdict = HostnameMatch.check(TestPki.certificate("svc", sans = listOf("DNS:xn--bcher-kva.de")), "bücher.de")
+        assertEquals("bücher.de", verdict.name)
+        assertEquals("DNS:xn--bcher-kva.de", verdict.matchedEntry)
     }
 
     @Test

@@ -39,6 +39,14 @@ class RemoteHostsManifestTest {
     }
 
     @Test
+    fun acceptsInternationalizedHostsAndServerNames() {
+        val manifest = RemoteHostsManifestParser.parse("hosts:\n  - bücher.de\n  - host: 127.0.0.1\n    port: 8443\n    sni: españa.example")
+        assertEquals(emptyList<RemoteHostsProblem>(), manifest.problems)
+        assertEquals(listOf("bücher.de:443", "127.0.0.1:8443"), manifest.entries.map { it.target.display })
+        assertEquals("españa.example", manifest.entries[1].sni)
+    }
+
+    @Test
     fun reportsBadEntries() {
         val manifest = RemoteHostsManifestParser.parse("hosts:\n  - host: example.com\n    port: 70000\n  - label: missing")
         assertEquals(2, manifest.problems.size)

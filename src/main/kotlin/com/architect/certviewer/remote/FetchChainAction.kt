@@ -168,7 +168,7 @@ object FetchedChains {
 
     /** The IDE installs its HTTP proxy settings as the default [ProxySelector]. */
     fun proxyFor(target: HostTarget): Proxy = runCatching {
-        val host = if (':' in target.host) "[${target.host}]" else target.host
+        val host = if (':' in target.host) "[${target.host}]" else target.asciiHost
         ProxySelector.getDefault()?.select(URI("https://$host:${target.port}"))?.firstOrNull { it.type() != Proxy.Type.DIRECT }
     }.getOrNull() ?: Proxy.NO_PROXY
 }

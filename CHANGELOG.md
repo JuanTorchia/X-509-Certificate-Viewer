@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.4 - 2026-12-17
+
+### Fixed
+
+- Internationalized host names such as `bücher.de` work in Fetch Certificate
+  Chain and in `certview-hosts.yaml` instead of being rejected as invalid.
+  Names are sent as punycode for DNS, SNI and proxies and compared that way
+  with the certificate's SAN entries, while the dialog and reports keep the
+  Unicode name. Names with `ß`, `ς` or zero-width joiners have to be entered
+  in their `xn--` form, because the Java runtime would convert them to a
+  different domain.
+- The SC-081 lifetime check counts `notAfter` as part of the validity period,
+  as CA/B Forum Baseline Requirements 1.6.1 and 6.3.2 define it. A certificate
+  that exceeds the 200, 100 or 47 day maximum by one second is now reported.
+
 ## 1.9.3 - 2026-12-13
 
 ### Fixed
