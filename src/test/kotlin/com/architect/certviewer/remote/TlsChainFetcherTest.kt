@@ -10,9 +10,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.ServerSocket
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 class TlsChainFetcherTest {
     private val rootKey = TestPki.rsa(2048)
@@ -72,6 +77,36 @@ class TlsChainFetcherTest {
             assertFalse(other.hostname.matches)
             assertEquals(listOf("DNS:localhost", "DNS:*.example.test", "IP:127.0.0.1"), other.hostname.entries)
             assertEquals(listOf("api.example.test", "other.invalid"), server.requestedServerNames)
+        }
+    }
+
+    @Test
+    fun sendsAnInternationalizedServerNameInPunycode() {
+        val idn = TestPki.certificate("idn", key = leafKey, sans = listOf("DNS:xn--bcher-kva.example"))
+        TlsServerFixture(leafKey, listOf(idn)).use { server ->
+            val chain = TlsChainFetcher.fetch(local(server.port), "bücher.example", emptyList())
+
+            assertEquals(listOf("xn--bcher-kva.example"), server.requestedServerNames)
+            assertEquals("bücher.example", chain.serverName)
+            assertEquals("DNS:xn--bcher-kva.example", chain.hostname.matchedEntry)
+        }
+    }
+
+    @Test
+    fun connectsToAnInternationalizedHostInPunycode() {
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { proxyServer ->
+            val requestLine = CompletableFuture.supplyAsync {
+                proxyServer.accept().use { socket ->
+                    val line = socket.getInputStream().bufferedReader().readLine()
+                    socket.getOutputStream().write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    line
+                }
+            }
+            val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress(InetAddress.getLoopbackAddress(), proxyServer.localPort))
+            val message = failure { TlsChainFetcher.fetch(HostTarget("bücher.example", 443), null, emptyList(), proxy, timeoutMs = 5_000) }
+
+            assertEquals("CONNECT xn--bcher-kva.example:443 HTTP/1.1", requestLine.get(5, TimeUnit.SECONDS))
+            assertTrue(message, message.contains("bücher.example:443"))
         }
     }
 

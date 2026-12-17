@@ -30,7 +30,7 @@ object HostnameMatch {
     }
 
     fun dnsMatches(host: String, pattern: String): Boolean {
-        val name = host.lowercase().removeSuffix(".")
+        val name = HostTarget.toAscii(host).lowercase().removeSuffix(".")
         val san = pattern.lowercase().removeSuffix(".")
         if (!san.startsWith("*.")) return name == san
         val suffix = san.substring(1)

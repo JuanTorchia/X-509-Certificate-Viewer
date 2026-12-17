@@ -61,18 +61,20 @@ object TlsChainFetcher {
         timeoutMs: Int = DEFAULT_TIMEOUT_MS,
     ): FetchedChain {
         val sni = serverName?.trim()?.removeSuffix(".")?.ifEmpty { null } ?: target.host.takeUnless(HostTarget::isIpLiteral)
+        val asciiSni = sni?.let(HostTarget::toAscii)
+        val asciiHost = target.asciiHost
         val capture = CapturingTrustManager()
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(capture), null) }
 
         val raw = Socket(proxy)
         try {
             raw.soTimeout = timeoutMs
-            val address = if (proxy.type() == Proxy.Type.DIRECT) InetSocketAddress(target.host, target.port) else InetSocketAddress.createUnresolved(target.host, target.port)
+            val address = if (proxy.type() == Proxy.Type.DIRECT) InetSocketAddress(asciiHost, target.port) else InetSocketAddress.createUnresolved(asciiHost, target.port)
             if (address.isUnresolved && proxy.type() == Proxy.Type.DIRECT) throw UnknownHostException(target.host)
             raw.connect(address, timeoutMs)
-            (context.socketFactory.createSocket(raw, sni ?: target.host, target.port, true) as SSLSocket).use { socket ->
+            (context.socketFactory.createSocket(raw, asciiSni ?: asciiHost, target.port, true) as SSLSocket).use { socket ->
                 socket.sslParameters = socket.sslParameters.apply {
-                    serverNames = if (sni != null && !HostTarget.isIpLiteral(sni)) listOf(SNIHostName(sni)) else emptyList()
+                    serverNames = if (asciiSni != null && !HostTarget.isIpLiteral(asciiSni)) listOf(SNIHostName(asciiSni)) else emptyList()
                 }
                 try {
                     socket.startHandshake()
