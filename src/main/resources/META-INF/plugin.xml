@@ -51,6 +51,11 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.4</b></p>
+    <ul>
+      <li>Internationalized host names such as <code>bücher.de</code> work in Fetch Certificate Chain and <code>certview-hosts.yaml</code>: they are sent and matched as punycode and shown in Unicode.</li>
+      <li>The SC-081 lifetime check counts <code>notAfter</code> as part of the validity period, as the CA/B Forum Baseline Requirements define it, so a certificate one second over the 200, 100 or 47 day maximum is reported.</li>
+    </ul>
     <p><b>1.9.3</b></p>
     <ul>
       <li><code>BEGIN TRUSTED CERTIFICATE</code> PEM blocks (<code>openssl x509 -addtrust</code>, RHEL's <code>ca-bundle.trust.crt</code>) open in the viewer instead of showing nothing.</li>
