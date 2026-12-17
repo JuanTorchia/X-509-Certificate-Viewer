@@ -28,8 +28,8 @@ object PublicTlsLifetimes {
         val issued = cert.notBefore.toInstant()
         val expires = cert.notAfter.toInstant()
         val seconds = Duration.between(issued, expires).seconds.coerceAtLeast(0)
-        // Baseline Requirements count any fraction beyond a 86,400-second day as another day.
-        val days = (seconds + 86_399) / 86_400
+        // Baseline Requirements 6.3.2 count any fraction beyond a 86,400-second day as another day.
+        val days = (validitySeconds(cert) + 86_399) / 86_400
         val maximum = maximumDays(issued)
         return PublicTlsLifetime(
             publicWebPki = isPublicTlsSubscriber(cert),
@@ -61,10 +61,12 @@ object PublicTlsLifetimes {
     fun isShortLivedSubscriber(cert: X509Certificate): Boolean {
         if (cert.basicConstraints >= 0) return false
         val issued = cert.notBefore.toInstant()
-        // Baseline Requirements validity periods include both notBefore and notAfter.
-        val seconds = Duration.between(issued, cert.notAfter.toInstant()).seconds + 1
-        return seconds <= (if (issued < MARCH_2026) 10 else 7) * 86_400L
+        return validitySeconds(cert) <= (if (issued < MARCH_2026) 10 else 7) * 86_400L
     }
+
+    /** Baseline Requirements 1.6.1 and RFC 5280 define the validity period from notBefore through notAfter, inclusive. */
+    private fun validitySeconds(cert: X509Certificate): Long =
+        (Duration.between(cert.notBefore.toInstant(), cert.notAfter.toInstant()).seconds + 1).coerceAtLeast(0)
 
     /** Conservative WebPKI detection: CT-logged, non-CA TLS certificate. Private PKI is not classified as public. */
     fun isPublicTlsSubscriber(cert: X509Certificate): Boolean {

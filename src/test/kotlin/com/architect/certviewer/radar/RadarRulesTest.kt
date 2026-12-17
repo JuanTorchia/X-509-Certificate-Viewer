@@ -40,7 +40,7 @@ class RadarRulesTest {
         fun publicTls(days: Long) = TestPki.certificate(
             "public.example.test",
             notBefore = Instant.parse("2026-06-01T00:00:00Z"),
-            notAfter = Instant.parse("2026-06-01T00:00:00Z").plus(Duration.ofDays(days)),
+            notAfter = Instant.parse("2026-06-01T00:00:00Z").plus(Duration.ofDays(days)).minusSeconds(1),
             issuerCn = "Public CA",
             issuerKey = caKey,
             sans = listOf("DNS:public.example.test"),
