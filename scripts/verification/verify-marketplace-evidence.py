@@ -18,7 +18,7 @@ for name in ['certificate.pem', 'certificate.der', 'chain.pem', 'keystore.p12', 
     assert f'CERTIFICATE_FLOW_PASS file={name} ' in stdout, f'Unverified flow: {name}'
 logs = list(Path('out/ide-tests/tests').rglob('idea.log'))
 assert logs, 'Missing actual IDE logs; absence is not a clean result'
-patterns = ['Plugin to blame: CertView X.509', 'Plugin to blame: X.509 Certificate Viewer',
+patterns = ['Plugin to blame: CertView Certificate Keystore', 'Plugin to blame: CertView X.509', 'Plugin to blame: X.509 Certificate Viewer',
             '[Plugin: com.architect.certviewer]', 'SEVERE - #com.architect.certviewer']
 for log in logs:
     text = log.read_text(errors='replace')

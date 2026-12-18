@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.5 - 2026-12-17
+
+### Changed
+
+- The JetBrains Marketplace name is now CertView Certificate Keystore and the
+  description opens with what the plugin is, so it shows up for searches such
+  as "certificate" and "keystore". The plugin ID and features are unchanged.
+
 ## 1.9.4 - 2026-12-17
 
 ### Fixed
