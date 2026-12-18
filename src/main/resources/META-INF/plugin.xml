@@ -1,14 +1,14 @@
 <idea-plugin url="https://github.com/JuanTorchia/X-509-Certificate-Viewer">
     <id>com.architect.certviewer</id>
-    <name>CertView X.509</name>
+    <name>CertView Certificate Keystore</name>
     <vendor email="me@juanchi.dev" url="https://juanchi.dev/en">Juan Torchia</vendor>
 
     <description><![CDATA[
-    Inspect X.509 certificates and Java keystores, and validate cert-manager resources, directly inside IntelliJ-based IDEs.
+    X.509 certificate and keystore viewer for IntelliJ-based IDEs: open PEM, DER, PKCS#12 and JKS files and validate cert-manager resources.
     <br/><br/>
     <a href="https://github.com/JuanTorchia/X-509-Certificate-Viewer">Open source on GitHub</a>. If it helps you, a star helps others find it.
     <br/><br/>
-    CertView X.509 keeps local certificate inspection close to Java,
+    CertView keeps local certificate inspection close to Java,
     PKI, digital identity, signing, and secure backend work. Open certificate
     and keystore files from the Project view and review the metadata developers
     usually need before reaching for terminal commands.
@@ -51,6 +51,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.5</b></p>
+    <ul>
+      <li>The Marketplace name is now CertView Certificate Keystore, so the plugin is easier to find when searching for certificate or keystore tools. The plugin ID and features are unchanged.</li>
+    </ul>
     <p><b>1.9.4</b></p>
     <ul>
       <li>Internationalized host names such as <code>bücher.de</code> work in Fetch Certificate Chain and <code>certview-hosts.yaml</code>: they are sent and matched as punycode and shown in Unicode.</li>

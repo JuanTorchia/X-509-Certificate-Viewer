@@ -28,7 +28,7 @@ Java keystores inside JetBrains IDEs without switching to OpenSSL or keytool.
 
 | IDE family | Channel | Link |
 | --- | --- | --- |
-| IntelliJ IDEA and compatible JetBrains IDEs | JetBrains Marketplace | [Install CertView X.509](https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer) |
+| IntelliJ IDEA and compatible JetBrains IDEs | JetBrains Marketplace | [Install CertView Certificate Keystore](https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer) |
 | VS Code | Visual Studio Marketplace | [Install the sibling CertView extension](https://marketplace.visualstudio.com/items?itemName=gmm.certview) |
 | VSCodium, Cursor, Windsurf, Gitpod and other Open VSX clients | Open VSX Registry | [Install the sibling CertView extension](https://open-vsx.org/extension/gmm/certview) |
 | Any supported IDE | GMM Hub product guide | [Compare editions and installation channels](https://gmmhub.net/products/certview-jetbrains) |
@@ -62,7 +62,7 @@ The plugin is published on JetBrains Marketplace:
 
 | Product | What it does | Live signal |
 | --- | --- | --- |
-| [CertView X.509](https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer) | Inspect X.509 certificates and Java keystores inside IntelliJ-based IDEs. | ![version](https://img.shields.io/jetbrains/plugin/v/30727?style=flat-square&logo=jetbrains&label=version) ![downloads](https://img.shields.io/jetbrains/plugin/d/30727?style=flat-square&logo=jetbrains&label=downloads) |
+| [CertView Certificate Keystore](https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer) | Inspect X.509 certificates and Java keystores inside IntelliJ-based IDEs. | ![version](https://img.shields.io/jetbrains/plugin/v/30727?style=flat-square&logo=jetbrains&label=version) ![downloads](https://img.shields.io/jetbrains/plugin/d/30727?style=flat-square&logo=jetbrains&label=downloads) |
 
 Product page, guides and the VS Code edition:
 [gmmhub.net/products/certview-jetbrains](https://gmmhub.net/products/certview-jetbrains).
