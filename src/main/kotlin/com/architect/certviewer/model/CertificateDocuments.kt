@@ -21,10 +21,10 @@ sealed interface CertificateDocument {
  * Offline and read-only; private key blocks are ignored.
  */
 object CertificateDocuments {
-    private val PEM_BLOCK = Regex("-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
+    private val PEM_BLOCK = Regex("-----BEGIN ([A-Z0-9 #]+)-----(.*?)-----END \\1-----", RegexOption.DOT_MATCHES_ALL)
     private const val TRUSTED_CERTIFICATE_TYPE = "TRUSTED CERTIFICATE"
     private val CERTIFICATE_TYPES = setOf("CERTIFICATE", "X509 CERTIFICATE", TRUSTED_CERTIFICATE_TYPE)
-    private val PKCS7_TYPES = setOf("PKCS7", "PKCS #7 SIGNED DATA", "CERTIFICATE CHAIN")
+    private val PKCS7_TYPES = setOf("PKCS7", "CMS", "PKCS #7 SIGNED DATA", "CERTIFICATE CHAIN")
     private val REQUEST_TYPES = setOf("CERTIFICATE REQUEST", "NEW CERTIFICATE REQUEST")
     private const val CRL_TYPE = "X509 CRL"
     private val RECOGNISED_TYPES = CERTIFICATE_TYPES + PKCS7_TYPES + REQUEST_TYPES + CRL_TYPE

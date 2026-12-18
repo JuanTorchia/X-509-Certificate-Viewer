@@ -26,6 +26,24 @@ class CertificateDocumentsTest {
     }
 
     @Test
+    fun readsPkcs7UnderEveryPemLabel() {
+        val p7b = TestPki.pkcs7(listOf(leaf, root))
+        for (label in listOf("PKCS7", "CMS", "PKCS #7 SIGNED DATA", "CERTIFICATE CHAIN")) {
+            val pem = TestPki.pem(label, p7b)
+            assertSubjects(listOf("CN=leaf.example.test", "CN=CertView Test CA"), CertificateDocuments.parse(pem.toByteArray()))
+            assertTrue(label, CertificateDocuments.hasRecognisedPemBlock(pem))
+        }
+    }
+
+    @Test
+    fun readsOpenSslCmsPemOutput() {
+        // openssl cms -sign -stream -nodetach -outform PEM: BEGIN CMS around BER indefinite-length SignedData.
+        val cms = requireNotNull(javaClass.getResourceAsStream("/pkcs7/cms-label.pem")) { "cms-label.pem" }.use { it.readBytes() }
+        val document = CertificateDocuments.parse(cms) as CertificateDocument.Certificates
+        assertEquals(setOf("CN=CMS Signer", "C=US,O=CertView Tests,CN=Test CA"), document.certificates.map { it.subjectX500Principal.name }.toSet())
+    }
+
+    @Test
     fun readsCertificateRequests() {
         val csr = TestPki.csr("request.example.test", dnsNames = listOf("request.example.test"))
         for (content in listOf(csr, TestPki.pem("CERTIFICATE REQUEST", csr).toByteArray(), TestPki.pem("NEW CERTIFICATE REQUEST", csr).toByteArray())) {

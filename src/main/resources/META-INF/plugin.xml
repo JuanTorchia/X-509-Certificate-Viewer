@@ -51,6 +51,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.6</b></p>
+    <ul>
+      <li>PEM files labelled <code>BEGIN CMS</code> (<code>openssl cms -outform PEM</code>) and <code>BEGIN PKCS #7 SIGNED DATA</code> open as PKCS#7 certificate bundles.</li>
+    </ul>
     <p><b>1.9.5</b></p>
     <ul>
       <li>The Marketplace name is now CertView Certificate Keystore, so the plugin is easier to find when searching for certificate or keystore tools. The plugin ID and features are unchanged.</li>
