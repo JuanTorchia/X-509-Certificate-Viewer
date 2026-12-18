@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.6 - 2026-12-18
+
+### Fixed
+
+- PEM files labelled `-----BEGIN CMS-----` (RFC 7468, written by
+  `openssl cms -outform PEM`) open as PKCS#7 certificate bundles.
+- `-----BEGIN PKCS #7 SIGNED DATA-----` blocks open too: the `#` in the label
+  kept the PEM block from being read, so the file showed nothing.
+
 ## 1.9.5 - 2026-12-17
 
 ### Changed
