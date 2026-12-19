@@ -1,5 +1,6 @@
 package com.architect.certviewer.remote
 
+import com.architect.certviewer.model.ChromeP256
 import com.architect.certviewer.model.Validity
 import com.architect.certviewer.radar.RadarRules
 import java.net.Proxy
@@ -22,6 +23,7 @@ data class RemoteHostResult(
         "expires <30 days" in statuses -> 1
         "hostname mismatch" in statuses -> 2
         "incomplete chain" in statuses -> 3
+        ChromeP256.STATUS in statuses -> 3
         "self-signed" in statuses -> 4
         "weak key" in statuses -> 5
         else -> 9
@@ -29,7 +31,7 @@ data class RemoteHostResult(
 }
 
 object RemoteHostRules {
-    fun assess(entry: RemoteHostEntry, chain: FetchedChain, now: Instant = Instant.now()): RemoteHostResult {
+    fun assess(entry: RemoteHostEntry, chain: FetchedChain, now: Instant = Instant.now(), anchors: List<X509Certificate> = ChromeP256.bundledRoots): RemoteHostResult {
         val leaf = chain.certificates.first()
         val last = chain.certificates.last()
         val days = Duration.between(now, leaf.notAfter.toInstant()).toDays()
@@ -38,6 +40,7 @@ object RemoteHostRules {
             if (!chain.hostname.matches) add("hostname mismatch")
             if (!chain.trust.trusted && last.issuerX500Principal != last.subjectX500Principal) add("incomplete chain")
             if (isSelfSigned(leaf)) add("self-signed")
+            if (ChromeP256.dependencies(chain.certificates, anchors).isNotEmpty()) add(ChromeP256.STATUS)
             if (RadarRules.weakKey(leaf) != null) add("weak key")
             if (isEmpty()) add("OK")
         }

@@ -160,8 +160,8 @@ hosts:
 
 The **Remote Hosts Radar** table is sorted by urgency and shows host, subject,
 issuer, days to expiry, and status. It flags expired and soon-expiring leaf
-certificates, hostname mismatches, incomplete chains, self-signed leaves, and
-weak keys. The editor reports malformed manifest entries before scanning.
+certificates, hostname mismatches, incomplete chains, Chrome P-256 CA
+distrust (see Certificate Radar), self-signed leaves, and weak keys. The editor reports malformed manifest entries before scanning.
 
 Each scan is limited to four parallel connections and a 10-second timeout per
 host. CertView connects directly and sends only the TLS handshake: no HTTP,
@@ -243,6 +243,7 @@ whole project:
 | Password-protected keystore that was not scanned | Info |
 | Public TLS lifetime exceeds the current SC-081 maximum | Error |
 | Lifetime needs renewal automation before a future SC-081 reduction | Warning |
+| Publicly-trusted chain with an ECDSA P-256 CA certificate, root or intermediate: from 2027-03-15 (Chrome 164) [Chrome rejects it](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o), including certificates already issued. A leaf's own P-256 key does not count; only chains that reach a root of the JDK `cacerts` the IDE runs on are checked, so private CAs are never reported. The viewer shows the same finding in a banner | Warning, Error from 2027-03-15 |
 | Public TLS certificate asserts both serverAuth and clientAuth ([Chrome Root Program Policy 1.8 §1.3.2](https://googlechrome.github.io/chromerootprogram/crp/policy/): serverAuth-only from 2027-03-15) | Info, Warning when issued from 2027-03-15 |
 
 - It scans the certificate and keystore extensions listed above in project
@@ -307,6 +308,18 @@ selected in the Project view or open in the editor:
   replacement requires confirmation and creates a unique sibling `.bak` first.
   Passwords stay in memory and are never logged. See
   [keystore parity and safety](docs/keystore-parity.md).
+- **Embedded certificates**: a gutter icon marks certificates inside other
+  files: PEM blocks, base64 `tls.crt`, `ca.crt` and `caBundle` values of
+  Kubernetes Secrets and Helm values, kubeconfig `certificate-authority-data`
+  and `client-certificate-data`, Traefik `acme.json` `certificate` bundles,
+  SAML `<ds:X509Certificate>` elements and JWKS `x5c` entries. Its tooltip
+  shows subject, issuer, validity, SANs and SHA-256; a click opens the
+  certificates in the viewer as a read-only in-memory file. Only values that
+  decode to an X.509 certificate count and private keys (`tls.key`,
+  `client-key-data`, acme.json `key`) are never decoded. Turn it off under
+  Settings | Editor | General | Gutter Icons.
+- **Inspect Selection as Certificate** (editor context menu): opens the
+  certificates in the selected PEM, base64 DER or base64 PEM text in the viewer.
 - **Fetch Certificate Chain from Host...** (also on the Certificate Radar
   toolbar): enter `host[:port]` (443 by default) and an optional server name
   (SNI). CertView performs a TLS handshake and opens the chain the server sent,

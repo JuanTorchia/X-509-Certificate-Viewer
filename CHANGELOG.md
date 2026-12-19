@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.9.7 - 2026-12-19
+
+### Added
+
+- Chrome P-256 CA distrust. The Chrome Root Program announced on 2026-12-04
+  (https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o) that from
+  2027-03-15 (Chrome 164) Chrome rejects certificates chaining to a Chrome Root
+  Store root "if any CA certificate in the chain has an ECDSA P-256 (secp256r1)
+  key", roots and subordinate CAs alike, including certificates already issued;
+  leaf keys are not affected. The viewer (banner), Certificate Radar and Remote
+  Hosts Radar now flag such CA certificates, for example Google Trust Services
+  WE1 on `www.cloudflare.com`: a warning until 2027-03-15, an error after it.
+  Only chains that reach a root of the JDK `cacerts` are checked, so private
+  PKIs are never reported.
+- Gutter icon on certificates embedded in other files: PEM blocks, Kubernetes
+  Secret and Helm `tls.crt`/`ca.crt`/`caBundle` values, kubeconfig
+  `certificate-authority-data`/`client-certificate-data`, Traefik `acme.json`
+  `certificate`, SAML `<ds:X509Certificate>` and JWKS `x5c`. The tooltip
+  summarises them and a click opens them in the viewer. Private keys are never
+  decoded.
+- **Inspect Selection as Certificate** in the editor context menu decodes the
+  selected PEM, base64 DER or base64 PEM and opens it in the viewer.
+
 ## 1.9.6 - 2026-12-18
 
 ### Fixed

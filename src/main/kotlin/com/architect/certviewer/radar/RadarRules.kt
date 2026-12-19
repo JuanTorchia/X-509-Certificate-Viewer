@@ -2,6 +2,7 @@ package com.architect.certviewer.radar
 
 import com.architect.certviewer.bundle.BundleFindingCode
 import com.architect.certviewer.bundle.PemBundleReview
+import com.architect.certviewer.model.ChromeP256
 import com.architect.certviewer.model.PublicKeys
 import com.architect.certviewer.model.PublicTlsLifetimes
 import com.architect.certviewer.model.Validity
@@ -29,12 +30,14 @@ enum class RadarKind(val severity: RadarSeverity, val title: String) {
     CLIENT_AUTH_NOTICE(RadarSeverity.INFO, "clientAuth in public TLS"),
     CLIENT_AUTH_NOT_ALLOWED(RadarSeverity.WARNING, "clientAuth in public TLS"),
     REVOCATION_GOOD(RadarSeverity.INFO, "Revocation good"),
+    P256_CA(RadarSeverity.WARNING, ChromeP256.STATUS),
+    P256_CA_REJECTED(RadarSeverity.ERROR, ChromeP256.STATUS),
 }
 
 /** One problem in one file. [certificate] is the certificate's label, empty for file-level findings. */
 data class RadarIssue(val kind: RadarKind, val certificate: String, val message: String, val notAfter: Instant? = null)
 
-/** The Radar checks, on already-parsed content. Offline: nothing is fetched or validated against a trust store. */
+/** The Radar checks, on already-parsed content. Offline: nothing is fetched; only the P-256 CA check looks at the JDK public roots. */
 object RadarRules {
     const val MIN_RSA_BITS = 2048
     const val MIN_EC_BITS = 256
@@ -45,7 +48,14 @@ object RadarRules {
     // Chrome Root Program Policy 1.8 §1.3.2: subscriber certificates issued on or after this date must assert only id-kp-serverAuth.
     val CHROME_SERVER_AUTH_ONLY: Instant = Instant.parse("2027-03-15T00:00:00Z")
 
-    fun analyze(certificates: List<X509Certificate>, pemText: String?, now: Instant, expiringDays: Int, clientAuthNotice: Boolean = true): List<RadarIssue> {
+    fun analyze(
+        certificates: List<X509Certificate>,
+        pemText: String?,
+        now: Instant,
+        expiringDays: Int,
+        clientAuthNotice: Boolean = true,
+        anchors: List<X509Certificate> = ChromeP256.bundledRoots,
+    ): List<RadarIssue> {
         val issues = mutableListOf<RadarIssue>()
         for (cert in certificates.distinctBy { it.serialNumber to it.issuerX500Principal }) {
             val label = Validity.label(cert)
@@ -80,6 +90,11 @@ object RadarRules {
             if (cert.basicConstraints < 0 && isSelfSigned(cert)) {
                 issues += RadarIssue(RadarKind.SELF_SIGNED, label, "Self-signed end-entity certificate: clients will not trust it without pinning", notAfter)
             }
+        }
+        for (dependency in ChromeP256.dependencies(certificates, anchors)) {
+            val cert = certificates[dependency.index]
+            val kind = if (ChromeP256.enforced(now)) RadarKind.P256_CA_REJECTED else RadarKind.P256_CA
+            issues += RadarIssue(kind, Validity.label(cert), ChromeP256.message(dependency, now), cert.notAfter.toInstant())
         }
         if (pemText != null && certificates.size > 1) {
             PemBundleReview.review(pemText).findings.filter { it.code == BundleFindingCode.CHAIN_ORDER }.forEach {
