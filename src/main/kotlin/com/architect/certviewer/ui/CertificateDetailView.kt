@@ -5,7 +5,9 @@ import com.architect.certviewer.asn1.Asn1Tree
 import com.architect.certviewer.asn1.DerException
 import com.architect.certviewer.asn1.Oids
 import com.architect.certviewer.model.CertificateFields
+import com.architect.certviewer.model.ChromeP256
 import com.architect.certviewer.model.CertificateRequest
+import com.architect.certviewer.model.P256CaDependency
 import com.architect.certviewer.model.Validity
 import com.architect.certviewer.model.ValidityLevel
 import com.architect.certviewer.model.ValiditySummary
@@ -42,6 +44,7 @@ import java.security.cert.CertificateNotYetValidException
 import java.security.MessageDigest
 import java.security.cert.X509CRL
 import java.security.cert.X509Certificate
+import java.time.Instant
 import java.util.*
 import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.Icon
@@ -123,6 +126,8 @@ class CertificateDetailView {
         if (connection != null) banners += { createConnectionBanner(connection, onSavePem) }
         Validity.summarize(certs, expiringDays = CertViewSettings.getInstance().state.expiringDays)?.let { summary -> banners += { createValidityBanner(summary) } }
         if (bundleFindings.isNotEmpty()) banners += { createBundleReviewBanner(bundleFindings, onReorderChain) }
+        val p256 = ChromeP256.dependencies(certs)
+        if (p256.isNotEmpty()) banners += { createP256Banner(certs, p256) }
         if (onForgetPassword != null) {
             banners += {
                 linkRow("The keystore password is remembered in the IDE password safe.", "Forget password", onForgetPassword)
@@ -297,6 +302,18 @@ class CertificateDetailView {
         val trusted = chain.trust.trusted && chain.hostname.matches
         val background = if (trusted) JBColor(Color(240, 244, 250), Color(45, 50, 58)) else JBColor(Color(255, 235, 235), Color(70, 40, 40))
         return bannerOf(background, rows)
+    }
+
+    private fun createP256Banner(certs: List<X509Certificate>, dependencies: List<P256CaDependency>): JPanel {
+        val now = Instant.now()
+        val rows = JPanel(VerticalLayout(6)).apply { isOpaque = false }
+        rows.add(JBLabel("Chrome P-256 CA distrust (Chrome Root Program, CCADB 2026-12-04)").apply { font = font.deriveFont(Font.BOLD) })
+        val icon = if (ChromeP256.enforced(now)) AllIcons.General.Error else AllIcons.General.Warning
+        dependencies.forEach { dependency ->
+            val text = "${Validity.label(certs[dependency.index])}: ${ChromeP256.message(dependency, now)}"
+            rows.add(JBLabel("<html>${StringUtil.escapeXmlEntities(text)}</html>", icon, SwingConstants.LEADING).apply { setAllowAutoWrapping(true) })
+        }
+        return bannerOf(JBColor(Color(255, 248, 230), Color(58, 52, 38)), rows)
     }
 
     private fun createBundleReviewBanner(findings: List<BundleFinding>, onReorderChain: (() -> Unit)?): JPanel {
