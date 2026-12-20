@@ -132,7 +132,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
         val keystoreType = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()]
 
         try {
-            val maxBytes = if (keystoreType != null) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.MAX_CERTIFICATE_BYTES
+            val maxBytes = if (keystoreType != null) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.maxDocumentBytes(file.extension)
             if (file.length > maxBytes) {
                 view.displayError(
                     "File is too large for Certificate Viewer. Maximum supported size is ${X509ParserService.formatBytes(maxBytes.toLong())}.",
@@ -141,7 +141,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
             }
 
             val content = readContent()
-            if (keystoreType != null) loadKeystore(content, keystoreType) else loadDocument(content)
+            if (keystoreType != null) loadKeystore(content, keystoreType) else loadDocument(content, maxBytes)
         } catch (e: Exception) {
             if (!disposed) {
                 view.displayError("Error loading certificate: ${e.message}")
@@ -149,8 +149,8 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
         }
     }
 
-    private fun loadDocument(content: ByteArray) {
-        when (val document = CertificateDocuments.parse(content)) {
+    private fun loadDocument(content: ByteArray, maxBytes: Int) {
+        when (val document = CertificateDocuments.parse(content, maxBytes)) {
             is CertificateDocument.Certificates -> {
                 // Bundle review works on PEM text; DER content has no blocks to review.
                 val review = if (content.firstOrNull() == 0x30.toByte()) null else reviewBundle(String(content, Charsets.UTF_8))

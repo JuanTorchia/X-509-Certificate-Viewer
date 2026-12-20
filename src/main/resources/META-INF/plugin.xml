@@ -53,6 +53,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.8</b></p>
+    <ul>
+      <li>CRLs up to 20 MiB open in the viewer, such as DigiCert's 9.9 MB CRL with 262,000 entries; other certificate files keep the 1 MiB limit.</li>
+    </ul>
     <p><b>1.9.7</b></p>
     <ul>
       <li>Chrome P-256 CA distrust: from 2027-03-15 (Chrome 164) Chrome rejects publicly-trusted chains with an ECDSA P-256 CA certificate, including certificates already issued. The viewer, Certificate Radar and Remote Hosts Radar now flag them; private CAs and leaf keys are not reported.</li>

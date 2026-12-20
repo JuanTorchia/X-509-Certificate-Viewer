@@ -1,6 +1,7 @@
 package com.architect.certviewer.model
 
 import com.architect.certviewer.TestPki
+import com.architect.certviewer.X509ParserService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -50,6 +51,27 @@ class CertificateDocumentsTest {
             val document = CertificateDocuments.parse(content) as CertificateDocument.Requests
             assertEquals("CN=request.example.test", document.requests.single().subject.name)
         }
+    }
+
+    @Test
+    fun readsRevocationListsLargerThanTheCertificateLimit() {
+        val crl = TestPki.crl(revokedSerials = (1L..60_000L).toList())
+        assertTrue(crl.encoded.size > X509ParserService.MAX_CERTIFICATE_BYTES)
+        assertNull(CertificateDocuments.parse(crl.encoded))
+        val limit = X509ParserService.maxDocumentBytes("crl")
+        for (content in listOf(crl.encoded, TestPki.pem("X509 CRL", crl.encoded).toByteArray())) {
+            val document = CertificateDocuments.parse(content, limit) as CertificateDocument.RevocationLists
+            assertEquals(60_000, document.crls.single().revokedCertificates.size)
+        }
+    }
+
+    @Test
+    fun crlLimitIsLargerAndBounded() {
+        assertEquals(X509ParserService.MAX_CRL_BYTES, X509ParserService.maxDocumentBytes("CRL"))
+        assertEquals(X509ParserService.MAX_CERTIFICATE_BYTES, X509ParserService.maxDocumentBytes("pem"))
+        assertEquals(X509ParserService.MAX_CERTIFICATE_BYTES, X509ParserService.maxDocumentBytes(null))
+        assertTrue(X509ParserService.MAX_CRL_BYTES in (X509ParserService.MAX_CERTIFICATE_BYTES + 1)..(32 * 1024 * 1024))
+        assertNull(CertificateDocuments.parse(ByteArray(X509ParserService.MAX_CRL_BYTES + 1) { 0x30 }, X509ParserService.MAX_CRL_BYTES))
     }
 
     @Test
