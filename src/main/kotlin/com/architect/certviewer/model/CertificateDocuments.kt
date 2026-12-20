@@ -33,8 +33,8 @@ object CertificateDocuments {
     fun hasRecognisedPemBlock(text: CharSequence): Boolean =
         RECOGNISED_TYPES.any { text.contains("-----BEGIN $it-----") }
 
-    fun parse(content: ByteArray): CertificateDocument? {
-        if (content.size > X509ParserService.MAX_CERTIFICATE_BYTES) return null
+    fun parse(content: ByteArray, maxBytes: Int = X509ParserService.MAX_CERTIFICATE_BYTES): CertificateDocument? {
+        if (content.size > maxBytes) return null
         return if (content.firstOrNull() == 0x30.toByte()) parseDer(content) else parsePem(String(content, Charsets.UTF_8))
     }
 

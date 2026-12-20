@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.8 - 2026-12-20
+
+### Fixed
+
+- CRLs up to 20 MiB open in the viewer. Certificate files keep the 1 MiB limit,
+  which rejected about 2% of the CRLs listed in CCADB; DigiCert Global G2 TLS
+  RSA SHA256 2020 CA1 publishes 9.9 MB with 262,000 entries, which now opens in
+  under a second.
+
 ## 1.9.7 - 2026-12-19
 
 ### Added

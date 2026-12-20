@@ -167,6 +167,11 @@ class X509ParserService {
     companion object {
         const val MAX_CERTIFICATE_BYTES = 1 * 1024 * 1024
         const val MAX_KEYSTORE_BYTES = 10 * 1024 * 1024
+        // Large CAs publish CRLs of several MB (DigiCert G2 TLS RSA: 9.9 MB, 262k entries).
+        const val MAX_CRL_BYTES = 20 * 1024 * 1024
+
+        fun maxDocumentBytes(extension: String?): Int =
+            if (extension.equals("crl", ignoreCase = true)) MAX_CRL_BYTES else MAX_CERTIFICATE_BYTES
 
         private const val SUBJECT_KEY_IDENTIFIER_OID = "2.5.29.14"
         private const val DER_OCTET_STRING_TAG: Byte = 0x04

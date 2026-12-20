@@ -137,7 +137,8 @@ Input size limits:
 
 | Input type | Maximum size |
 | --- | --- |
-| PEM, DER, CRT, CER, P7B, CSR and CRL files | 1 MiB |
+| PEM, DER, CRT, CER, P7B and CSR files | 1 MiB |
+| CRL files (`.crl`) | 20 MiB |
 | PKCS#12, JKS, JCEKS keystores | 10 MiB |
 
 Oversized files are refused before parsing to keep the IDE responsive.
