@@ -10,6 +10,11 @@ on:
       - 'gradlew'
       - 'gradlew.bat'
       - 'scripts/**'
+      - 'docs/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
       - '.github/workflows/ui-integration.yml'
       - '.github/workflows/intellij-build.yml'
   schedule:
