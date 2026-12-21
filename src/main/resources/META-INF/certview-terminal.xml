@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.architect.certviewer">
+        <trustCommandRunner implementation="com.architect.certviewer.ca.terminal.TerminalTrustCommandRunner"/>
+    </extensions>
+</idea-plugin>

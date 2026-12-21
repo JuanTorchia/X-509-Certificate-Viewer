@@ -296,6 +296,8 @@ selected in the Project view or open in the editor:
   (`update-ca-certificates`/`update-ca-trust`), macOS (`security`), Windows
   (`certutil`) and the IDE/JDK `cacerts`; CertView shows the exact command and
   asks for confirmation every time, so trust is never installed silently.
+  The command runs in the IDE terminal; with the Terminal plugin disabled,
+  CertView copies it to the clipboard instead.
 - **Compare Certificates...**: with two files selected (or chosen in a file
   dialog), shows both certificates field by field and highlights what differs,
   for example what a renewal changed. A chain file is compared by its first

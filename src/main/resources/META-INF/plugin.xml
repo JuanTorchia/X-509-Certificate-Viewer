@@ -53,6 +53,10 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.9</b></p>
+    <ul>
+      <li>CertView no longer requires the Terminal plugin: with Terminal disabled the plugin loads normally and Local Development CA copies the trust store command to the clipboard instead of running it.</li>
+    </ul>
     <p><b>1.9.8</b></p>
     <ul>
       <li>CRLs up to 20 MiB open in the viewer, such as DigiCert's 9.9 MB CRL with 262,000 entries; other certificate files keep the 1 MiB limit.</li>
@@ -194,8 +198,14 @@
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.json</depends>
-    <depends>org.jetbrains.plugins.terminal</depends>
+    <depends optional="true" config-file="certview-terminal.xml">org.jetbrains.plugins.terminal</depends>
     <depends>org.jetbrains.plugins.yaml</depends>
+
+    <extensionPoints>
+        <extensionPoint qualifiedName="com.architect.certviewer.trustCommandRunner"
+                        interface="com.architect.certviewer.ca.TrustCommandRunner"
+                        dynamic="true"/>
+    </extensionPoints>
 
     <!-- Support for dynamic loading (no restart required) -->
     <extensions defaultExtensionNs="com.intellij">

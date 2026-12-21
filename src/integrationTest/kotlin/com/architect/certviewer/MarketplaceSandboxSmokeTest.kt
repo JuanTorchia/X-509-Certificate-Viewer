@@ -226,6 +226,45 @@ class MarketplaceSandboxSmokeTest {
         }
     }
 
+    @Test
+    fun loadsAndRendersCertificatesWithTerminalPluginDisabled(@TempDir projectDir: Path) {
+        val pluginPath = System.getProperty("path.to.build.plugin")
+            ?: error("Missing path.to.build.plugin system property")
+        projectDir.resolve("demo-certificate.pem").writeText(DEMO_CERTIFICATE_PEM)
+
+        Starter.newContext(
+            testName = "withoutTerminalPlugin",
+            testCase = TestCase(
+                IdeProductProvider.IU,
+                projectInfo = LocalProjectInfo(projectDir),
+            ).withVersion("2026.1.3"),
+        ).apply {
+            PluginConfigurator(this)
+                .installPluginFromPath(Path.of(pluginPath))
+                .disablePlugins("org.jetbrains.plugins.terminal")
+        }.runIdeWithDriver(configure = {
+            withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
+        }).useDriverAndCloseIde {
+            val projectOpenDeadline = System.currentTimeMillis() + 60_000
+            while (getOpenProjects().isEmpty() && System.currentTimeMillis() < projectOpenDeadline) {
+                Thread.sleep(1_000)
+            }
+            if (getOpenProjects().isEmpty()) {
+                error("Timed out waiting for IntelliJ to open the sandbox test project")
+            }
+
+            withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) {
+                val project = singleProject()
+                val file = findFile("demo-certificate.pem", project) ?: error("Fixture was not found in the test project")
+                service(FileEditorManager::class, project).openFile(file, true, true)
+            }
+
+            val uiRobot = ui
+            uiRobot.x { byVisibleText("Certificate Analysis") }
+            uiRobot.x { byVisibleText("CN=Test Certificate,O=Certificate Viewer,C=US") }
+        }
+    }
+
     private fun waitUntil(timeoutMillis: Long, what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMillis
         while (!condition()) {
