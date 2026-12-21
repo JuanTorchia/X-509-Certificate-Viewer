@@ -211,6 +211,7 @@ intellijPlatform {
 
     publishing {
         token = System.getenv("PUBLISH_TOKEN")
+        channels = listOf(project.findProperty("pluginChannel")?.toString() ?: "default")
     }
 }
 

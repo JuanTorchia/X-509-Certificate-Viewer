@@ -23,7 +23,6 @@ Release whose tag matches:
 
 ```text
 vX.Y.Z
-vX.Y.Z-suffix
 ```
 
 Examples:
@@ -31,12 +30,63 @@ Examples:
 ```text
 v1.0.28
 v1.1.0
-v1.1.0-beta.1
 ```
 
 The workflow strips the leading `v` and passes the remaining value to Gradle as
 `-PpluginVersion`. A release tag `v1.0.28` therefore publishes plugin version
-`1.0.28`.
+`1.0.28`. Prerelease suffixes are rejected so an EAP version cannot be sent to
+the stable channel by publishing the wrong GitHub Release. Stable releases keep
+their Monday cadence; this policy does not add or change a stable schedule.
+
+## Early Access (`eap`) Channel
+
+Daily improvements can be made available through JetBrains Marketplace's
+official custom `eap` channel without changing the stable listing. EAP
+publication uses the `JetBrains Marketplace EAP` workflow and the same protected
+`jetbrains-marketplace` environment and signing secrets as stable publication.
+
+The workflow requires:
+
+- a unique tag matching `vX.Y.Z-eap.N`;
+- an exact 40-character commit SHA already merged to `main`;
+- an EAP base version newer than the latest stable `vX.Y.Z` tag; and
+- approval from the protected Marketplace environment.
+
+The channel is fixed in the workflow and Gradle invocation; maintainers cannot
+redirect a run to `default` or another user-supplied channel. Manual
+`workflow_dispatch` runs are dry-runs only: they run the complete candidate
+validation and retain the plugin ZIP without loading Marketplace secrets.
+Publishing requires pushing the EAP tag, which also satisfies the protected
+environment's existing `v*` tag policy. Do not create a GitHub Release for an
+EAP tag.
+
+For the next improvement after stable `1.9.9`, first run a dry-run from `main`:
+
+```bash
+commit_sha="$(git rev-parse origin/main)"
+gh workflow run jetbrains-marketplace-eap.yml --ref main \
+  -f version=1.9.10-eap.1 \
+  -f commit_sha="$commit_sha"
+```
+
+Review the completed run and retained ZIP. To publish that exact source and
+version, create and push the annotated tag after the dry-run succeeds:
+
+```bash
+git tag -a v1.9.10-eap.1 "$commit_sha" -m "CertView 1.9.10 EAP 1"
+git push origin v1.9.10-eap.1
+```
+
+The tag-triggered run repeats validation before requesting environment approval
+and loading secrets. Increment only the EAP counter for another build of the
+same intended stable version. After the Monday stable `1.9.10` release, the
+next EAP base must be newer than `1.9.10`.
+
+EAP users add the plugin-scoped official repository:
+
+```text
+https://plugins.jetbrains.com/plugins/eap/30727
+```
 
 ## GitHub Actions Layout
 
@@ -45,6 +95,7 @@ The workflow strips the leading `v` and passes the remaining value to Gradle as
 | `IntelliJ Plugin Build` | Builds and tests PRs and relevant `main` changes. | No |
 | `Security & Quality` | Runs dependency review, CodeQL, and Gradle quality checks. | No |
 | `UI Integration` | Runs experimental `validateFunctional` sandbox coverage. | No |
+| `JetBrains Marketplace EAP` | Dry-runs an exact `main` commit manually; an EAP tag repeats validation and publishes to `eap`. | Only for `vX.Y.Z-eap.N` tags, to `eap` |
 | `JetBrains Marketplace Release` | Revalidates and publishes a GitHub Release tag. | Yes |
 
 The release workflow is intentionally separate from build and quality workflows

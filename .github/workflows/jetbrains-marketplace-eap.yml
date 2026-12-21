@@ -1,0 +1,180 @@
+name: JetBrains Marketplace EAP
+
+on:
+  push:
+    tags:
+      - 'v*-eap.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: EAP version (X.Y.Z-eap.N)
+        required: true
+        type: string
+      commit_sha:
+        description: Exact 40-character commit SHA already merged to main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jetbrains-marketplace-eap
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate EAP candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EAP_CHANNEL: eap
+      RAW_COMMIT_SHA: ${{ inputs.commit_sha }}
+      RAW_VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+    steps:
+      - name: Fetch exact candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref_name || inputs.commit_sha }}
+          fetch-depth: 0
+
+      - name: Validate source, channel, and version
+        shell: bash
+        run: |
+          commit_sha="$RAW_COMMIT_SHA"
+          plugin_version="$RAW_VERSION"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            commit_sha="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+            plugin_version="${plugin_version#v}"
+          fi
+
+          if [[ ! "$commit_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "commit_sha must be a full lowercase 40-character commit SHA." >&2
+            exit 1
+          fi
+          if [[ "$(git rev-parse HEAD)" != "$commit_sha" ]]; then
+            echo "Checked-out commit does not match commit_sha." >&2
+            exit 1
+          fi
+
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$commit_sha" refs/remotes/origin/main; then
+            echo "EAP candidates must already be merged to main." >&2
+            exit 1
+          fi
+
+          latest_stable_tag="$(git tag --list | sed -nE '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/p' | sort -V | tail -n 1)"
+          if [[ -z "$latest_stable_tag" ]]; then
+            echo "No stable vX.Y.Z tag is available for comparison." >&2
+            exit 1
+          fi
+
+          bash scripts/release/validate-channel-version.sh \
+            "$EAP_CHANNEL" "$plugin_version" "${latest_stable_tag#v}"
+          echo "COMMIT_SHA=$commit_sha" >> "$GITHUB_ENV"
+          echo "PLUGIN_VERSION=$plugin_version" >> "$GITHUB_ENV"
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Fetch pinned public interoperability corpus
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/corpus/fetch.py build/corpus
+
+      - name: Build, test, and verify EAP candidate
+        env:
+          CERTVIEW_CORPUS_DIR: build/corpus
+        run: |
+          chmod +x gradlew
+          xvfb-run --auto-servernum ./gradlew validateFunctional --no-daemon --stacktrace -PpluginVersion="$PLUGIN_VERSION" -PpluginChannel=eap
+          for version in 2026.1.4 2026.2.2 2026.3.1; do
+            ./gradlew verifyPlugin --no-daemon --stacktrace -PpluginVersion="$PLUGIN_VERSION" -PpluginChannel=eap -PverifierIdeVersion="$version"
+          done
+
+      - name: Retain failed EAP diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eap-candidate-diagnostics
+          path: |
+            build/reports/tests/integrationTest/**
+            build/test-results/integrationTest/**
+            out/ide-tests/tests/**/idea.log
+            out/ide-tests/tests/**/log/screenshots/**
+            out/ide-tests/tests/**/log/ui-hierarchy/**
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Retain dry-run plugin ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: certview-eap-${{ github.run_id }}
+          path: build/distributions/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish to JetBrains Marketplace EAP
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: jetbrains-marketplace
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Fetch validated candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Revalidate source and EAP destination
+        shell: bash
+        run: |
+          commit_sha="$(git rev-parse "${RELEASE_TAG}^{commit}")"
+          plugin_version="${RELEASE_TAG#v}"
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if [[ "$(git rev-parse HEAD)" != "$commit_sha" ]]; then
+            echo "Checked-out commit does not match commit_sha." >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$commit_sha" refs/remotes/origin/main; then
+            echo "EAP candidates must already be merged to main." >&2
+            exit 1
+          fi
+
+          latest_stable_tag="$(git tag --list | sed -nE '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/p' | sort -V | tail -n 1)"
+          bash scripts/release/validate-channel-version.sh \
+            eap "$plugin_version" "${latest_stable_tag#v}"
+          echo "PLUGIN_VERSION=$plugin_version" >> "$GITHUB_ENV"
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Publish signed plugin to eap only
+        env:
+          PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+          CERTIFICATE_CHAIN: ${{ secrets.CERTIFICATE_CHAIN }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew publishPlugin --no-daemon --stacktrace -PpluginVersion="$PLUGIN_VERSION" -PpluginChannel=eap

@@ -36,6 +36,26 @@ Java keystores inside JetBrains IDEs without switching to OpenSSL or keytool.
 The JetBrains plugin requires IntelliJ Platform build 261 (2026.1) or newer.
 The sibling VS Code extension requires VS Code 1.85 or newer.
 
+### Early Access channel
+
+Maintainers can publish opt-in builds to the official JetBrains Marketplace
+`eap` channel between stable Monday releases. EAP builds use versions such as
+`1.9.10-eap.1`; they never replace the stable listing for users who have not
+opted in.
+
+To receive EAP builds in a JetBrains IDE:
+
+1. Open **Settings | Plugins**, select the gear icon, then **Manage Plugin
+   Repositories**.
+2. Add `https://plugins.jetbrains.com/plugins/eap/30727`.
+3. Install or update **CertView Certificate Keystore** from the Plugins page.
+
+EAP builds have passed the same repository build, tests, UI sandbox validation,
+and Plugin Verifier matrix used by a release candidate, but they may contain
+unfinished changes. Remove the custom repository to stop receiving future EAP
+updates. To return immediately to an older stable version, remove the EAP build
+and reinstall CertView from the normal Marketplace repository.
+
 ## Why This Exists
 
 Certificate-heavy Java projects often force developers to leave the IDE for
