@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- Document the Monday stable-release limit, the same-commit 72-hour promotion
+  window, the opt-in EAP role, and the repository evidence used to review a
+  candidate.
+
 ## 1.9.9 - 2026-12-21
 
 ### Fixed

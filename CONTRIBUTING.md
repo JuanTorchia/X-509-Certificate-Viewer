@@ -52,7 +52,7 @@ Use the narrowest validation that proves the change:
 ```
 
 Compatibility changes must keep IntelliJ Platform 2026.1 as the lowest build
-target and pass Plugin Verifier against both 2026.1.4 and 2026.2.2. The
+target and pass Plugin Verifier against 2026.1.4, 2026.2.2, and 2026.3.1. The
 published descriptor intentionally has no `until-build` cap; the verifier
 matrix is the compatibility guard.
 
