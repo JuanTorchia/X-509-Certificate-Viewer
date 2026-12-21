@@ -40,6 +40,16 @@ permissions:
   contents: read
 
 jobs:
+  release-guard:
+    name: Release Channel Guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Test release channel and version validation
+        run: bash scripts/release/test-validate-channel-version.sh
+
   dependency-review:
     name: Dependency Review
     runs-on: ubuntu-latest
