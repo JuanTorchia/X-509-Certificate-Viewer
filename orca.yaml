@@ -1,0 +1,25 @@
+scripts:
+  setup: |
+    chmod +x gradlew
+    ./gradlew --version --no-daemon
+  archive: rm -rf out build .gradle .intellijPlatform .kotlin allure-results
+
+commands:
+  - name: Test
+    description: Run unit and parser tests
+    command: ./gradlew test --no-daemon
+  - name: Build Plugin
+    description: Build, test, and package the IntelliJ plugin
+    command: ./gradlew build buildPlugin --no-daemon
+  - name: Verify Compatibility
+    description: Check generated plugin.xml compatibility range
+    command: ./gradlew verifyPublishedCompatibility --no-daemon
+  - name: Verify Plugin
+    description: Run JetBrains Plugin Verifier against configured IDE versions
+    command: ./gradlew verifyPlugin --no-daemon
+  - name: Validate Functional
+    description: Run parser tests, IntelliJ UI integration tests, log checks, and build
+    command: ./gradlew validateFunctional --no-daemon
+  - name: Run IDE
+    description: Launch a sandbox IntelliJ IDEA instance with the plugin
+    command: ./gradlew runIde --no-daemon
