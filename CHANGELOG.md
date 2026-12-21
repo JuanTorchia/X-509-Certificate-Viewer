@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.9 - 2026-12-21
+
+### Fixed
+
+- CertView no longer requires the Terminal plugin. With Terminal disabled the
+  plugin loads normally and Local Development CA copies the trust store
+  command to the clipboard instead of running it. The experimental Terminal
+  API is now used only by an optional module loaded when Terminal is enabled.
+
 ## 1.9.8 - 2026-12-20
 
 ### Fixed

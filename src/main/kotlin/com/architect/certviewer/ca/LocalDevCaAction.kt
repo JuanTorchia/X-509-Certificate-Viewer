@@ -5,7 +5,6 @@ import com.architect.certviewer.tools.SelfSignedCertificates
 import com.architect.certviewer.ui.chooseValue
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
-import com.intellij.terminal.frontend.toolwindow.TerminalToolWindowTabsManager
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.fileChooser.FileChooser
@@ -111,26 +110,20 @@ class LocalDevCaAction : DumbAwareAction() {
         val linuxTool = if (Files.isExecutable(Path.of("/usr/bin/update-ca-trust"))) "update-ca-trust" else "update-ca-certificates"
         val command = LocalDevCa.trustCommand(store, operation, paths.certificate, linuxTool = linuxTool, caName = info.name)
         val verb = if (operation == LocalDevCa.TrustOperation.INSTALL) "install" else "uninstall"
+        val canRun = TrustCommands.canRun()
         val confirmed = Messages.showYesNoDialog(
             project,
-            "CertView will run this exact command to $verb the CA:\n\n$command\n\nContinue?",
+            if (canRun) "CertView will run this exact command to $verb the CA:\n\n$command\n\nContinue?"
+            else "The Terminal plugin is disabled, so CertView cannot run this command. Copy it to the clipboard and run it in a terminal to $verb the CA:\n\n$command",
             "Confirm Trust Store Change",
-            "Run Command",
+            if (canRun) "Run Command" else "Copy Command",
             "Cancel",
             Messages.getWarningIcon(),
         )
         if (confirmed != Messages.YES) return
-        runCatching {
-            val terminal = TerminalToolWindowTabsManager.getInstance(project)
-                .createTabBuilder()
-                .workingDirectory(project.basePath ?: System.getProperty("user.dir"))
-                .tabName("CertView CA ${operation.name.lowercase()}")
-                .requestFocus(true)
-                .deferSessionStartUntilUiShown(true)
-                .createTab()
-                .view
-            terminal.createSendTextBuilder().shouldExecute().send(command)
-        }.onFailure { error(project, it) }
+        runCatching { TrustCommands.dispatch(project, command, "CertView CA ${operation.name.lowercase()}") }
+            .onSuccess { if (it == TrustCommands.Outcome.COPIED) notify(project, "Copied the trust store command to the clipboard. Run it in a terminal to $verb the CA.") }
+            .onFailure { error(project, it) }
     }
 
     private fun open(project: Project, path: Path) {
