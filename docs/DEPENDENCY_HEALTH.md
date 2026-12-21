@@ -14,9 +14,9 @@ upgrade.
   Verifier compatibility matrix.
 - The UI Integration workflow runs `validateFunctional` as an experimental,
   non-blocking signal for parser, editor, build, and sandbox coverage.
-- JetBrains Plugin Verifier checks IntelliJ IDEA Ultimate 2026.1.4 and 2026.2.2
-  and should be run for plugin metadata, IntelliJ extension, or Marketplace
-  compatibility changes.
+- JetBrains Plugin Verifier checks IntelliJ IDEA Ultimate 2026.1.4, 2026.2.2,
+  and 2026.3.1 and should be run for plugin metadata, IntelliJ extension, or
+  Marketplace compatibility changes.
 - The build targets the lowest supported platform (2026.1 on Java 21) while
   verifying the same artifact on 2026.2's Java 25 runtime. The generated
   Marketplace descriptor is checked to prevent an accidental `until-build`

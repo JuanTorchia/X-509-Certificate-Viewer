@@ -38,9 +38,9 @@ The sibling VS Code extension requires VS Code 1.85 or newer.
 
 ### Early Access channel
 
-Maintainers can publish opt-in builds to the official JetBrains Marketplace
-`eap` channel between stable Monday releases. EAP builds use versions such as
-`1.9.10-eap.1`; they never replace the stable listing for users who have not
+Maintainers can publish meaningful improvements that need broader testing to
+the official JetBrains Marketplace `eap` channel. EAP builds use versions such
+as `1.9.10-eap.1`; they never replace the stable listing for users who have not
 opted in.
 
 To receive EAP builds in a JetBrains IDE:
@@ -50,11 +50,32 @@ To receive EAP builds in a JetBrains IDE:
 2. Add `https://plugins.jetbrains.com/plugins/eap/30727`.
 3. Install or update **CertView Certificate Keystore** from the Plugins page.
 
-EAP builds have passed the same repository build, tests, UI sandbox validation,
-and Plugin Verifier matrix used by a release candidate, but they may contain
-unfinished changes. Remove the custom repository to stop receiving future EAP
-updates. To return immediately to an older stable version, remove the EAP build
-and reinstall CertView from the normal Marketplace repository.
+Published EAP builds have passed the repository build, tests, UI sandbox
+validation, and Plugin Verifier matrix used by a release candidate, but they
+may contain unfinished changes. Remove the custom repository to stop receiving
+future EAP updates. To return immediately to an older stable version, remove
+the EAP build and reinstall CertView from the normal Marketplace repository.
+
+## Release process and evidence
+
+Improvements accumulate on `main`; merging does not publish a plugin update.
+Stable releases are scheduled for Mondays, at most once per week. A specific
+`main` commit is eligible only after the same code has completed at least 72
+continuous hours with green required CI and no known regression. Selecting a
+later commit restarts that window. Only a CVE remediation or critical crash fix
+may bypass the schedule or observation window, and the exception must be
+recorded in the release notes.
+
+The opt-in `eap` channel is available for meaningful improvements that benefit
+from user testing before stable promotion. See the
+[release policy](docs/RELEASE_POLICY.md) for the gate and reproducible commands,
+and the [build](.github/workflows/intellij-build.yml),
+[security and quality](.github/workflows/security-quality.yml), and
+[UI integration](.github/workflows/ui-integration.yml) workflows for the checks
+that produce evidence. Published history is visible in the
+[changelog](CHANGELOG.md) and [GitHub Releases](https://github.com/JuanTorchia/X-509-Certificate-Viewer/releases).
+Contributors can also review [testing guidance](CONTRIBUTING.md) and the
+[private vulnerability reporting policy](SECURITY.md).
 
 ## Why This Exists
 
@@ -481,9 +502,9 @@ Requirements:
 
 Published builds declare support from IntelliJ Platform 2026.1 onward without
 an artificial upper cap. CI guards the generated descriptor and Plugin
-Verifier checks IntelliJ IDEA Ultimate 2026.1.4 and 2026.2.2. Keeping the build
-target on the lowest supported platform preserves compatibility across the
-Java 21 to Java 25 IDE runtime transition.
+Verifier checks IntelliJ IDEA Ultimate 2026.1.4, 2026.2.2, and 2026.3.1.
+Keeping the build target on the lowest supported platform preserves
+compatibility across the Java 21 to Java 25 IDE runtime transition.
 
 Build:
 
