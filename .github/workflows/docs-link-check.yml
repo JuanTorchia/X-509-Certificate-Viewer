@@ -31,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Local pass: every link that resolves inside the repository, including
       # Markdown anchors. Runs offline, so it is deterministic and does not
@@ -48,9 +50,12 @@ jobs:
             '.github/*.md'
 
       # Public pass: install pages, marketplace listings, policies, and the
-      # other external URLs. The checkout token raises the github.com rate
-      # limit; retries and concurrency are set in .github/lychee.toml.
+      # other external URLs. It runs even when the local pass fails, so one
+      # broken path does not hide external link rot in the same run. The
+      # checkout token raises the github.com rate limit; retries and
+      # concurrency are set in .github/lychee.toml.
       - name: Check public links
+        if: ${{ !cancelled() }}
         uses: lycheeverse/lychee-action@v2
         with:
           lycheeVersion: v0.24.2
