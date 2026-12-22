@@ -35,6 +35,7 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
     override fun accept(project: Project, file: VirtualFile): Boolean {
         if (file.isDirectory) return false
         val extension = file.extension?.lowercase() ?: ""
+        if (extension in PemFileType.EXTENSIONS) return isDerOrRecognisedPem(file)
         if (extension in VIEWER_EXTENSIONS) return true
         val sniffed = extension in SNIFFED_EXTENSIONS ||
             (extension.isEmpty() && (file.fileType is PlainTextFileType || file.fileType is UnknownFileType))
@@ -59,6 +60,21 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
         /** Files that open in the viewer only when their bytes hold a certificate, request or CRL; also plain files without extension. */
         private val SNIFFED_EXTENSIONS = setOf("txt", "key")
         private const val SNIFF_BYTES = 64 * 1024
+
+        /**
+         * A .pem often holds only a private key or DH parameters, which belong in the text editor. Any DER or
+         * oversized file is still accepted: the viewer explains what is wrong with it better than a text editor.
+         */
+        private fun isDerOrRecognisedPem(file: VirtualFile): Boolean = try {
+            if (file.length > X509ParserService.MAX_CERTIFICATE_BYTES) {
+                true
+            } else {
+                val content = file.inputStream.use { it.readAllBytes() }
+                content.firstOrNull() == 0x30.toByte() || CertificateDocuments.hasRecognisedPemBlock(String(content, Charsets.UTF_8))
+            }
+        } catch (e: Exception) {
+            false
+        }
 
         private fun hasCertificateContent(file: VirtualFile): Boolean = try {
             val head = file.inputStream.use { it.readNBytes(SNIFF_BYTES) }

@@ -142,7 +142,9 @@ Current IntelliJ file associations:
 `.pem`, `.crt`, `.cer`, `.cert`, `.csr` and `.req` files are text files: they
 open in the certificate viewer with a **Text** tab next to it, so you can edit
 them and Find in Files searches their content. The viewer re-reads unsaved
-edits when you switch back to it. DER, PKCS#7, CRL and keystore files open in
+edits when you switch back to it. One of these files without a certificate,
+PKCS#7 bundle, signing request or CRL, such as `privkey.pem`, `dhparam.pem` or
+an OpenSSH key saved as `.pem`, opens only in the text editor. DER, PKCS#7, CRL and keystore files open in
 the viewer only.
 
 **Opened by content.** A `.txt` or `.key` file, or a file without extension,

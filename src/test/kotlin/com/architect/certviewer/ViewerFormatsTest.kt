@@ -31,6 +31,33 @@ class ViewerFormatsTest : BasePlatformTestCase() {
         assertFalse(ViewerEditorProvider.EDITOR_TYPE_ID in editorTypes(textFile("server.key", "-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n")))
     }
 
+    fun testPemWithoutCertificateStaysInTheTextEditor() {
+        val withoutCertificate = mapOf(
+            "privkey.pem" to TestPki.pem("PRIVATE KEY", ByteArray(48)),
+            "id_ed25519.pem" to TestPki.pem("OPENSSH PRIVATE KEY", "openssh-key-v1\u0000".toByteArray()),
+            "dhparam.pem" to TestPki.pem("DH PARAMETERS", ByteArray(48)),
+            "empty.crt" to "",
+        )
+        for ((name, text) in withoutCertificate) {
+            assertFalse(name, ViewerEditorProvider.EDITOR_TYPE_ID in editorTypes(textFile(name, text)))
+        }
+    }
+
+    fun testCertificateInTextExtensionsOpensInTheViewer() {
+        val certificate = TestPki.certificate("text.example.test").encoded
+        val pem = TestPki.pem("CERTIFICATE", certificate)
+        val key = TestPki.pem("PRIVATE KEY", ByteArray(48))
+        val files = listOf(
+            textFile("cert.pem", pem),
+            textFile("key-then-cert.pem", key + pem),
+            textFile("long-preamble.pem", "# explanatory text\n".repeat(5_000) + pem),
+            binaryFile("der.crt", certificate),
+            // DER larger than the content sniff is accepted as before.
+            binaryFile("large-der.cer", certificate + ByteArray(100_000)),
+        )
+        for (file in files) assertEquals(file.name, ViewerEditorProvider.EDITOR_TYPE_ID, editorTypes(file).first())
+    }
+
     fun testRememberedKeystorePasswordRoundTrip() {
         val keystore = binaryFile("store.p12", ByteArray(4))
         assertNull(KeystorePasswords.get(keystore))
