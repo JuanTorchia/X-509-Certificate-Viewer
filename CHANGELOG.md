@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixed
+
+- A `.pem` file without a certificate no longer opens in the viewer with
+  "Unsupported file format or invalid certificate". Private keys (certbot's
+  `privkey.pem`), DH parameters (`dhparam.pem`) and OpenSSH keys saved as
+  `.pem` open in the text editor. `.pem`, `.crt`, `.cer`, `.cert`, `.csr` and
+  `.req` files open in the viewer when they hold a certificate, PKCS#7 bundle,
+  signing request or CRL.
+
 ### Documentation
 
 - Document the Monday stable-release limit, the same-commit 72-hour promotion
