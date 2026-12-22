@@ -1,0 +1,62 @@
+name: Documentation Links
+
+on:
+  pull_request:
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - 'examples/**'
+      - '.github/lychee.toml'
+      - '.github/workflows/docs-link-check.yml'
+  push:
+    branches: [ "main" ]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - 'examples/**'
+      - '.github/lychee.toml'
+      - '.github/workflows/docs-link-check.yml'
+  schedule:
+    - cron: '41 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Markdown Links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Local pass: every link that resolves inside the repository, including
+      # Markdown anchors. Runs offline, so it is deterministic and does not
+      # depend on network access.
+      - name: Check local links and anchors
+        uses: lycheeverse/lychee-action@v2
+        with:
+          lycheeVersion: v0.24.2
+          output: lychee/local.md
+          args: >-
+            --config .github/lychee.toml --offline --include-fragments
+            --no-progress README.md CONTRIBUTING.md SECURITY.md
+            CODE_OF_CONDUCT.md CHANGELOG.md 'docs/**/*.md'
+            'examples/**/*.md' 'scripts/**/*.md' 'src/main/resources/**/*.md'
+            '.github/*.md'
+
+      # Public pass: install pages, marketplace listings, policies, and the
+      # other external URLs. The checkout token raises the github.com rate
+      # limit; retries and concurrency are set in .github/lychee.toml.
+      - name: Check public links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          lycheeVersion: v0.24.2
+          output: lychee/public.md
+          args: >-
+            --config .github/lychee.toml --no-progress README.md
+            CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md CHANGELOG.md
+            'docs/**/*.md' 'examples/**/*.md' 'scripts/**/*.md'
+            'src/main/resources/**/*.md' '.github/*.md'

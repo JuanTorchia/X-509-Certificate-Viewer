@@ -1,0 +1,24 @@
+# Link-check policy for the documentation CI job
+# (.github/workflows/docs-link-check.yml).
+#
+# The job runs lychee twice:
+#   1. offline, with fragments: every local file link and Markdown anchor.
+#   2. online: every public HTTP(S) link.
+#
+# Retries and rate limits:
+#   - Each request is retried twice, 2 seconds apart, and times out after 20
+#     seconds.
+#   - At most 8 requests run concurrently, so no host sees a burst.
+#   - The workflow passes GITHUB_TOKEN, so github.com links use the
+#     authenticated API limit instead of the small anonymous one.
+#   - Fragments are checked offline only: anchors on remote pages are often
+#     added by JavaScript and cannot be verified deterministically from HTML.
+max_retries = 2
+retry_wait_time = 2
+timeout = 20
+max_concurrency = 8
+
+# LinkedIn answers non-browser clients with status 999 as documented bot
+# handling, so the profile URL cannot be validated without a browser. This is
+# the only exclusion; keep the list free of blanket patterns.
+exclude = ['https://www\.linkedin\.com/']
