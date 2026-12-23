@@ -1,11 +1,12 @@
 package com.architect.certviewer.radar
 
+import com.architect.certviewer.model.Validity
 import com.architect.certviewer.rating.RatingPrompt
-import com.architect.certviewer.settings.CertViewSettings
-import com.architect.certviewer.settings.RadarProjectSettings
 import com.architect.certviewer.remote.REMOTE_HOSTS_FILE
 import com.architect.certviewer.remote.RemoteHostsPanels
 import com.architect.certviewer.remote.ScanRemoteHostsAction
+import com.architect.certviewer.settings.CertViewSettings
+import com.architect.certviewer.settings.RadarProjectSettings
 import com.intellij.notification.NotificationAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
@@ -39,36 +40,72 @@ class CertificateRadar(private val project: Project) {
         private set
 
     private val running = AtomicBoolean(false)
+    private val settingsRescanRequested = AtomicBoolean(false)
+    private val pendingNotify = AtomicBoolean(false)
+    private val pendingRevocation = AtomicBoolean(false)
+
+    @Volatile
+    private var activeNotify = false
+
+    @Volatile
+    private var activeRevocation = false
 
     val isRunning: Boolean get() = running.get()
 
     fun scan(notify: Boolean = false, checkRevocation: Boolean = false) {
         if (!running.compareAndSet(false, true)) return
         val settings = CertViewSettings.getInstance().state
+        val expiringDays = Validity.normalizeExpiringDays(settings.expiringDays)
         val exclusions = RadarProjectSettings.getInstance(project).state.exclusions.toList()
+        activeNotify = notify
+        activeRevocation = checkRevocation
         ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Certificate Radar: scanning project", true) {
             override fun run(indicator: ProgressIndicator) {
-                val result = RadarScanner(project, settings.expiringDays, exclusions, checkRevocation, settings.radarClientAuthNotice).scan(indicator)
+                val result = RadarScanner(project, expiringDays, exclusions, checkRevocation, settings.radarClientAuthNotice).scan(indicator)
+                val thresholdChanged = Validity.normalizeExpiringDays(CertViewSettings.getInstance().state.expiringDays) != expiringDays
+                if (thresholdChanged || settingsRescanRequested.get()) {
+                    requestSettingsRescan(notify, checkRevocation)
+                    return
+                }
                 report = result
                 if (!project.isDisposed) {
                     project.messageBus.syncPublisher(RadarListener.TOPIC).reportChanged(result)
-                    if (notify) notifyExpiry(result, settings.expiringDays)
+                    if (notify) notifyExpiry(result)
                 }
             }
 
             override fun onFinished() {
+                activeNotify = false
+                activeRevocation = false
                 running.set(false)
+                if (settingsRescanRequested.getAndSet(false) && !project.isDisposed) {
+                    scan(pendingNotify.getAndSet(false), pendingRevocation.getAndSet(false))
+                }
             }
         })
     }
 
-    private fun notifyExpiry(report: RadarReport, expiringDays: Int) {
+    /** Refreshes an existing or in-flight report after Settings applies a new expiry threshold. */
+    fun refreshAfterExpiryThresholdChange() {
+        when {
+            isRunning -> requestSettingsRescan(activeNotify, activeRevocation)
+            report != null -> scan()
+        }
+    }
+
+    private fun requestSettingsRescan(notify: Boolean, checkRevocation: Boolean) {
+        if (notify) pendingNotify.set(true)
+        if (checkRevocation) pendingRevocation.set(true)
+        settingsRescanRequested.set(true)
+    }
+
+    private fun notifyExpiry(report: RadarReport) {
         val expired = report.count(RadarKind.EXPIRED)
         val expiring = report.count(RadarKind.EXPIRING)
         if (expired == 0 && expiring == 0) return
         val parts = listOfNotNull(
             expired.takeIf { it > 0 }?.let { "$it expired" },
-            expiring.takeIf { it > 0 }?.let { "$it expiring within $expiringDays days" },
+            expiring.takeIf { it > 0 }?.let { "$it expiring within ${report.expiringDays} days" },
         )
         NotificationGroupManager.getInstance().getNotificationGroup(RatingPrompt.NOTIFICATION_GROUP)
             .createNotification("Certificate Radar", "${parts.joinToString(" and ")} in this project.", if (expired > 0) NotificationType.WARNING else NotificationType.INFORMATION)

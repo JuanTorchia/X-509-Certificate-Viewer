@@ -1,5 +1,6 @@
 package com.architect.certviewer.settings
 
+import com.architect.certviewer.model.Validity
 import com.intellij.openapi.components.BaseState
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.SimplePersistentStateComponent
@@ -7,7 +8,6 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
-import com.architect.certviewer.model.Validity
 
 class CertViewSettingsState : BaseState() {
     var ratingPromptEnabled by property(true)
@@ -37,6 +37,11 @@ class RadarProjectSettings : SimplePersistentStateComponent<RadarProjectSettings
 @Service(Service.Level.APP)
 @State(name = "CertViewSettings", storages = [Storage("certview.xml")])
 class CertViewSettings : SimplePersistentStateComponent<CertViewSettingsState>(CertViewSettingsState()) {
+    override fun loadState(state: CertViewSettingsState) {
+        state.expiringDays = Validity.normalizeExpiringDays(state.expiringDays)
+        super.loadState(state)
+    }
+
     companion object {
         fun getInstance(): CertViewSettings = service()
     }

@@ -27,9 +27,12 @@ remember them in the IDE password safe on request.
 
 The Certificate Radar tool window scans the whole project for expired and
 expiring certificates, SC-081 lifetime limits and automation needs, weak keys,
-self-signed certificates and chains in the wrong order. Its explicit Check
-Revocation action uses authenticated OCSP or a signed CRL with timeouts and a
-short-lived cache. Remote Hosts Radar reads `certview-hosts.yaml`; its urgency-sorted
+self-signed certificates and chains in the wrong order. Its expiry warning
+threshold is configurable from 1 to 3650 days (30 by default), including 60-
+and 90-day change windows, and also drives expiry notifications and the viewer
+validity banner. Its explicit Check Revocation action uses authenticated OCSP
+or a signed CRL with timeouts and a short-lived cache. Remote Hosts Radar reads
+`certview-hosts.yaml`; its urgency-sorted
 table reports subject, issuer, days to expiry, hostname and chain problems for
 workspace TLS endpoints. Manifest diagnostics run in the editor; scans use at
 most four direct TLS handshakes, time out after 10 seconds and send no

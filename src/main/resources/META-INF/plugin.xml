@@ -19,12 +19,12 @@
     What it shows:
     <ul>
       <li>Inspect subject, issuer, serial number, validity dates, key algorithm and size, signature algorithm, and SHA-1/SHA-256 fingerprints.</li>
-      <li>A validity banner on every file: expired, expiring within 30 days, or valid with the earliest expiry date.</li>
+      <li>A validity banner on every file: expired, expiring within the configured threshold (30 days by default), or valid with the earliest expiry date.</li>
       <li>Compare probable public TLS certificate validity with the CA/B Forum SC-081 schedule (398, 200, 100 and 47 days), show a renew-before date, and flag lifetime or automation issues in Certificate Radar and cert-manager resources.</li>
       <li>Open PEM, DER, CRT, CER, P7B and P7C certificate files, CSRs and CRLs in a dedicated viewer, with an ASN.1 structure view.</li>
       <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; legacy PKCS#12 files show RC2-40, 3DES and SHA-1 MAC algorithms plus OpenSSL 3 migration commands.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
-      <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand.</li>
+      <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand. Its expiry warning threshold is configurable from 1 to 3650 days (30 by default), including 60- and 90-day change windows.</li>
       <li>Check revocation only when requested: authenticated OCSP is preferred when advertised, otherwise CertView verifies a CRL distribution point. Viewer and Radar checks use timeouts and a short-lived cache.</li>
       <li>Remote Hosts Radar: keep commented host:port, optional SNI and label entries in certview-hosts.yaml, validate the file in the editor, then scan with a four-connection limit and 10-second timeout. The urgency-sorted table reports subject, issuer, days left, expiry, hostname, chain, self-signed and weak-key problems.</li>
       <li>Tools | CertView: convert keystore, DER and PKCS#7 certificates to PEM, generate a self-signed certificate with DNS names (PKCS#12 + PEM), and compare two certificates field by field.</li>
@@ -176,7 +176,7 @@
       <li>Keystore password dialog: Remember password (unticked by default) stores it in the IDE password safe; a stale password is dropped, and the viewer offers Forget password.</li>
       <li>Certificate Radar tool window: scans certificate files and keystores in the project (keystores only once their password is remembered) for expired certificates, certificates expiring within the threshold (30 days by default), weak keys (RSA or DSA under 2048 bits, EC under 256), self-signed end-entity certificates and chains in the wrong order. It runs in the background when the project opens, notifies about expired or expiring certificates, and a double-click opens the file. Files over 8 MB are skipped; settings hold the threshold and excluded paths.</li>
       <li>Tools | CertView menu. Convert to PEM writes the certificates of a keystore, DER or PKCS#7 file to a PEM file next to it (private keys are never exported). Generate Self-Signed Certificate creates an RSA or EC key and a server certificate with the DNS names you list, written as a password-protected PKCS#12 file and a PEM certificate next to the selected file; the private key exists only inside the PKCS#12. Compare Certificates shows two certificates field by field and highlights what differs. Existing files are never overwritten.</li>
-      <li>The expiry threshold in Settings | Tools | CertView X.509 also drives the viewer's validity banner.</li>
+      <li>The 1–3650 day expiry warning threshold in Settings | Tools | CertView X.509 also drives the viewer's validity banner; applying it refreshes an existing Certificate Radar report.</li>
       <li>An occasional Marketplace rating request: never in the first session, at most twice, with Don't ask again and a switch in Settings | Tools | CertView X.509.</li>
       <li>Fixed the certificate viewer occasionally staying on "Loading certificate..." or redrawing under the pointer after the Text tab opened.</li>
       <li>Still offline: no network requests, no new runtime libraries, and private key bytes are never shown or exported.</li>

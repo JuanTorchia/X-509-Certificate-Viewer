@@ -14,11 +14,14 @@ data class ValiditySummary(val level: ValidityLevel, val message: String)
 /** The one-line verdict shown at the top of every certificate file. */
 object Validity {
     const val DEFAULT_EXPIRING_DAYS = 30
+    const val MIN_EXPIRING_DAYS = 1
+    const val MAX_EXPIRING_DAYS = 3650
 
     private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC)
 
     fun summarize(certificates: List<X509Certificate>, now: Instant = Instant.now(), expiringDays: Int = DEFAULT_EXPIRING_DAYS): ValiditySummary? {
         if (certificates.isEmpty()) return null
+        val normalizedExpiringDays = normalizeExpiringDays(expiringDays)
         val total = certificates.size
         fun ofTotal(count: Int) = if (total == 1) "" else "$count of $total certificates: "
 
@@ -40,11 +43,11 @@ object Validity {
         val expiry = earliest.notAfter.toInstant()
         val left = days(now, expiry)
         val detail = "\"${label(earliest)}\" expires on ${date(expiry)} (in $left ${if (left == 1L) "day" else "days"})"
-        val expiring = certificates.count { days(now, it.notAfter.toInstant()) <= expiringThreshold(it, expiringDays) }
+        val expiring = certificates.count { days(now, it.notAfter.toInstant()) <= expiringThreshold(it, normalizedExpiringDays) }
         if (expiring > 0) {
             return ValiditySummary(
                 ValidityLevel.EXPIRING,
-                if (total == 1) "Expires soon: $detail." else "${ofTotal(expiring)}expiring within $expiringDays days. $detail.",
+                if (total == 1) "Expires soon: $detail." else "${ofTotal(expiring)}expiring within $normalizedExpiringDays days. $detail.",
             )
         }
         return ValiditySummary(ValidityLevel.VALID, if (total == 1) "Valid. $detail." else "All $total certificates are valid. Earliest expiry: $detail.")
@@ -55,7 +58,10 @@ object Validity {
      * 6-day ACME certificates) are not reported as expiring from the moment they are issued.
      */
     fun expiringThreshold(cert: X509Certificate, expiringDays: Int): Double =
-        minOf(expiringDays.toDouble(), Duration.between(cert.notBefore.toInstant(), cert.notAfter.toInstant()).seconds / 86_400.0 / 3)
+        minOf(normalizeExpiringDays(expiringDays).toDouble(), Duration.between(cert.notBefore.toInstant(), cert.notAfter.toInstant()).seconds / 86_400.0 / 3)
+
+    /** Keeps persisted or programmatic threshold values inside the range exposed by Settings. */
+    fun normalizeExpiringDays(expiringDays: Int): Int = expiringDays.coerceIn(MIN_EXPIRING_DAYS, MAX_EXPIRING_DAYS)
 
     fun date(instant: Instant): String = DATE.format(instant)
 

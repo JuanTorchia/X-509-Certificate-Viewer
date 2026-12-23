@@ -44,6 +44,25 @@ class RadarScannerTest : BasePlatformTestCase() {
         }
     }
 
+    fun testReportCountsUseTheSelectedThreshold() {
+        val later = TestPki.certificate(
+            "later.example.test",
+            notBefore = Instant.now().minus(Duration.ofDays(300)),
+            notAfter = Instant.now().plus(Duration.ofDays(75)),
+            issuerCn = "Radar CA",
+            issuerKey = TestPki.rsa(2048),
+        )
+        myFixture.addFileToProject("certs/later.pem", TestPki.pem("CERTIFICATE", later.encoded))
+
+        val sixtyDays = RadarScanner(project, 60, emptyList()).scan(EmptyProgressIndicator())
+        val ninetyDays = RadarScanner(project, 90, emptyList()).scan(EmptyProgressIndicator())
+
+        assertEquals(60, sixtyDays.expiringDays)
+        assertEquals(0, sixtyDays.count(RadarKind.EXPIRING))
+        assertEquals(90, ninetyDays.expiringDays)
+        assertEquals(1, ninetyDays.count(RadarKind.EXPIRING))
+    }
+
     private fun keystore(cert: java.security.cert.X509Certificate): ByteArray {
         val ks = KeyStore.getInstance("PKCS12")
         ks.load(null, null)

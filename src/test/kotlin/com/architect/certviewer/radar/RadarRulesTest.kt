@@ -23,6 +23,8 @@ class RadarRulesTest {
         assertEquals(listOf(RadarKind.EXPIRING), kinds(RadarRules.analyze(listOf(issued("soon", 30)), null, now, 30)))
         assertTrue(RadarRules.analyze(listOf(issued("fine", 31)), null, now, 30).isEmpty())
         assertEquals(listOf(RadarKind.EXPIRING), kinds(RadarRules.analyze(listOf(issued("fine", 31)), null, now, 60)))
+        assertTrue(RadarRules.analyze(listOf(issued("later", 61)), null, now, 60).isEmpty())
+        assertEquals(listOf(RadarKind.EXPIRING), kinds(RadarRules.analyze(listOf(issued("later", 61)), null, now, 90)))
     }
 
     @Test
