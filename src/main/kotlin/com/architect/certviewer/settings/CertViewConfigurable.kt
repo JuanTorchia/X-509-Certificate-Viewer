@@ -1,7 +1,10 @@
 package com.architect.certviewer.settings
 
+import com.architect.certviewer.model.Validity
+import com.architect.certviewer.radar.CertificateRadar
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.Align
 import com.intellij.ui.dsl.builder.bindIntText
@@ -10,18 +13,29 @@ import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.rows
 
-class CertViewConfigurable(private val project: Project) : BoundConfigurable("CertView X.509") {
+class CertViewConfigurable internal constructor(
+    private val project: Project,
+    private val refreshRadar: () -> Unit,
+) : BoundConfigurable("CertView X.509") {
+    constructor(project: Project) : this(
+        project,
+        {
+            ProjectManager.getInstance().openProjects.forEach {
+                CertificateRadar.getInstance(it).refreshAfterExpiryThresholdChange()
+            }
+        },
+    )
+
     override fun createPanel(): DialogPanel {
         val state = CertViewSettings.getInstance().state
+        state.expiringDays = Validity.normalizeExpiringDays(state.expiringDays)
         val radar = RadarProjectSettings.getInstance(project).state
         return panel {
-            group("Expiry") {
-                row("Warn about certificates expiring within:") {
-                    intTextField(1..3650).bindIntText(state::expiringDays)
-                    label("days")
-                }.comment("Used by the validity banner in the viewer and by the Certificate Radar.")
-            }
             group("Certificate Radar") {
+                row("Expiry warning threshold:") {
+                    intTextField(Validity.MIN_EXPIRING_DAYS..Validity.MAX_EXPIRING_DAYS).bindIntText(state::expiringDays)
+                    label("days")
+                }.comment("Flags certificates expiring within this many days in project scans, findings, and notifications. The viewer validity banner uses the same threshold. Enter 1–3650; default: 30.")
                 row {
                     checkBox("Scan the project when it opens and notify about expired or expiring certificates")
                         .bindSelected(state::radarScanOnOpen)
@@ -59,5 +73,13 @@ class CertViewConfigurable(private val project: Project) : BoundConfigurable("Ce
                 }
             }
         }
+    }
+
+    override fun apply() {
+        val state = CertViewSettings.getInstance().state
+        val previousExpiringDays = Validity.normalizeExpiringDays(state.expiringDays)
+        super.apply()
+        state.expiringDays = Validity.normalizeExpiringDays(state.expiringDays)
+        if (state.expiringDays != previousExpiringDays) refreshRadar()
     }
 }

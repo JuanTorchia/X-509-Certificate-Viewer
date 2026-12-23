@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+
+- **Settings | Tools | CertView X.509 | Certificate Radar** now names the
+  expiry warning threshold explicitly. It accepts 1–3650 days (30 by default),
+  including common 60- and 90-day change windows. Applying a new value
+  refreshes an existing Radar report, and persisted values outside the range
+  are safely clamped without changing other settings.
+
 ### Fixed
 
 - A `.pem` file without a certificate no longer opens in the viewer with

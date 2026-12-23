@@ -153,7 +153,8 @@ DER one) opens in the viewer too, next to its Text tab. A private key or plain
 text stays in the text editor.
 
 Every file shows a **validity banner** at the top: expired, not yet valid,
-expiring within 30 days, or valid with the earliest expiry date. Each
+expiring within the configured warning threshold (30 days by default), or
+valid with the earliest expiry date. Each
 certificate card lists subject, issuer, serial, Not Before/Not After, public
 key algorithm and size, signature algorithm, SHA-256 and SHA-1 fingerprints and
 the common extensions, and **Show ASN.1 structure** opens the full DER tree.
@@ -310,9 +311,13 @@ See the official [CA/B Forum SC-081 ballot](https://cabforum.org/2025/04/11/ball
 [Let's Encrypt OCSP end-of-life notice](https://letsencrypt.org/2025/08/06/ocsp-service-has-reached-end-of-life.html).
 - Double-click a finding (or press Enter) to open the file.
 - Files larger than 8 MB are skipped, and a scan stops after 2,000 files.
-- **Settings | Tools | CertView X.509** holds the expiry threshold (also used
-  by the viewer's validity banner), the scan-on-open switch and per-project
-  excluded paths (glob patterns such as `build/**` or `**/test-fixtures/**`).
+- **Settings | Tools | CertView X.509 | Certificate Radar | Expiry warning
+  threshold** accepts 1–3650 days, with a 30-day default. Values such as 30,
+  60, and 90 days drive the full scan, its finding counts, and expiry
+  notifications, as well as the viewer validity banner. Applying a change
+  automatically refreshes an existing or in-flight Radar report.
+- The same settings page holds the scan-on-open switch and per-project excluded
+  paths (glob patterns such as `build/**` or `**/test-fixtures/**`).
 
 ## Tools
 
@@ -418,7 +423,7 @@ and backed by [`CertViewSettings.kt`](src/main/kotlin/com/architect/certviewer/s
 
 | Setting | Scope | Default | Effect |
 | --- | --- | --- | --- |
-| Warn about certificates expiring within | Application | 30 days | Drives the viewer validity banner and Certificate Radar warning threshold. |
+| Expiry warning threshold | Application | 30 days (1–3650) | Certificate Radar flags expiry within this many days in full scans, finding counts, refreshes, and notifications; the viewer validity banner uses the same value. Applying a change refreshes an existing Radar report. |
 | Scan the project when it opens | Application | On | Runs Certificate Radar on local project files and notifies about expiry. |
 | Note public TLS certificates that assert both serverAuth and clientAuth | Application | On | Certificate Radar notice for the Chrome Root Program serverAuth-only requirement (2027-03-15). |
 | Excluded paths | Project | None | Skips project-relative glob patterns such as `build/**`. |

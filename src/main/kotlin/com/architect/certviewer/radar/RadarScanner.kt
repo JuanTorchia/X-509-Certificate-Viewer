@@ -4,12 +4,12 @@ import com.architect.certviewer.ViewerEditorProvider
 import com.architect.certviewer.model.CertificateDocument
 import com.architect.certviewer.model.CertificateDocuments
 import com.architect.certviewer.model.PublicTlsLifetimes
-import com.architect.certviewer.settings.KeystoreOpener
-import com.architect.certviewer.settings.KeystoreResult
+import com.architect.certviewer.model.Validity
 import com.architect.certviewer.revocation.RevocationChecker
 import com.architect.certviewer.revocation.RevocationMethod
 import com.architect.certviewer.revocation.RevocationStatus
-import com.architect.certviewer.model.Validity
+import com.architect.certviewer.settings.KeystoreOpener
+import com.architect.certviewer.settings.KeystoreResult
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.project.Project
@@ -29,6 +29,7 @@ data class RadarReport(
     val scannedFiles: Int,
     val skippedLargeFiles: Int,
     val truncated: Boolean,
+    val expiringDays: Int,
     val finishedAt: Instant,
 ) {
     fun count(kind: RadarKind) = findings.count { it.issue.kind == kind }
@@ -37,11 +38,12 @@ data class RadarReport(
 /** Finds certificate files and keystores in project content (excluded folders and libraries are skipped) and runs [RadarRules]. */
 class RadarScanner(
     private val project: Project,
-    private val expiringDays: Int,
+    expiringDays: Int,
     exclusions: List<String>,
     private val checkRevocation: Boolean = false,
     private val clientAuthNotice: Boolean = true,
 ) {
+    private val expiringDays = Validity.normalizeExpiringDays(expiringDays)
     private val matchers = exclusions.map(String::trim).filter(String::isNotEmpty).map { FileSystems.getDefault().getPathMatcher("glob:$it") }
 
     fun scan(indicator: ProgressIndicator): RadarReport {
@@ -60,7 +62,14 @@ class RadarScanner(
             val path = relativePath(file)
             findings += scanFile(file, now).map { RadarFinding(it, file, path) }
         }
-        return RadarReport(findings.sortedWith(compareBy({ it.issue.kind.severity }, { it.issue.notAfter ?: Instant.MAX }, { it.path })), candidates.size - skipped, skipped, truncated, Instant.now())
+        return RadarReport(
+            findings.sortedWith(compareBy({ it.issue.kind.severity }, { it.issue.notAfter ?: Instant.MAX }, { it.path })),
+            candidates.size - skipped,
+            skipped,
+            truncated,
+            expiringDays,
+            Instant.now(),
+        )
     }
 
     private fun findCandidates(): Pair<List<VirtualFile>, Boolean> = ReadAction.nonBlocking<Pair<List<VirtualFile>, Boolean>> {
