@@ -9,6 +9,10 @@
   including common 60- and 90-day change windows. Applying a new value
   refreshes an existing Radar report, and persisted values outside the range
   are safely clamped without changing other settings.
+- The rating notification can appear after three days of use over at least one
+  week, instead of five days over two weeks. It still appears at most twice and
+  never in the first session, and Later still waits 30 days. Anyone who already
+  chose Rate, Star on GitHub or Don't ask again is not asked again.
 
 ### Fixed
 
