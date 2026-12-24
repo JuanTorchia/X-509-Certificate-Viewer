@@ -18,8 +18,8 @@ enum class RatingAnswer { RATE, STAR, LATER, NEVER, DISMISSED }
 
 object RatingPromptPolicy {
     /** Distinct days with a successfully displayed file required before asking. */
-    const val MIN_USE_DAYS = 5
-    const val MIN_DAYS_SINCE_FIRST_USE = 14L
+    const val MIN_USE_DAYS = 3
+    const val MIN_DAYS_SINCE_FIRST_USE = 7L
     const val SNOOZE_DAYS = 30L
     const val MAX_PROMPTS = 2
 

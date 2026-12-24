@@ -22,26 +22,26 @@ class RatingPromptPolicyTest {
     }
 
     @Test
-    fun waitsForFiveDaysOfUseAndTwoWeeks() {
-        val used = usedOn(5)
+    fun waitsForThreeDaysOfUseAndOneWeek() {
+        val used = usedOn(3)
 
-        assertFalse(RatingPromptPolicy.shouldPrompt(used, isFirstSession = false, promptedThisSession = false, now = start.plus(Duration.ofDays(13))))
-        assertTrue(RatingPromptPolicy.shouldPrompt(used, isFirstSession = false, promptedThisSession = false, now = start.plus(Duration.ofDays(14))))
-        assertFalse(RatingPromptPolicy.shouldPrompt(usedOn(4), isFirstSession = false, promptedThisSession = false, now = start.plus(Duration.ofDays(30))))
+        assertFalse(RatingPromptPolicy.shouldPrompt(used, isFirstSession = false, promptedThisSession = false, now = start.plus(Duration.ofDays(6))))
+        assertTrue(RatingPromptPolicy.shouldPrompt(used, isFirstSession = false, promptedThisSession = false, now = start.plus(Duration.ofDays(7))))
+        assertFalse(RatingPromptPolicy.shouldPrompt(usedOn(2), isFirstSession = false, promptedThisSession = false, now = start.plus(Duration.ofDays(30))))
     }
 
     @Test
     fun neverInTheFirstSessionOrTwiceInOne() {
         val now = start.plus(Duration.ofDays(20))
 
-        assertFalse(RatingPromptPolicy.shouldPrompt(usedOn(5), isFirstSession = true, promptedThisSession = false, now = now))
-        assertFalse(RatingPromptPolicy.shouldPrompt(usedOn(5), isFirstSession = false, promptedThisSession = true, now = now))
+        assertFalse(RatingPromptPolicy.shouldPrompt(usedOn(3), isFirstSession = true, promptedThisSession = false, now = now))
+        assertFalse(RatingPromptPolicy.shouldPrompt(usedOn(3), isFirstSession = false, promptedThisSession = true, now = now))
     }
 
     @Test
     fun laterSnoozesAndTheSecondPromptIsTheLast() {
         var now = start.plus(Duration.ofDays(20))
-        var state = RatingPromptPolicy.applyAnswer(usedOn(5), RatingAnswer.LATER, now)
+        var state = RatingPromptPolicy.applyAnswer(usedOn(3), RatingAnswer.LATER, now)
 
         assertFalse(RatingPromptPolicy.shouldPrompt(state, false, false, now.plus(Duration.ofDays(29))))
         now = now.plus(Duration.ofDays(30))
@@ -55,7 +55,7 @@ class RatingPromptPolicyTest {
     fun rateStarAndNeverStopForGood() {
         val now = start.plus(Duration.ofDays(20))
         for (answer in listOf(RatingAnswer.RATE, RatingAnswer.STAR, RatingAnswer.NEVER)) {
-            val state = RatingPromptPolicy.applyAnswer(usedOn(5), answer, now)
+            val state = RatingPromptPolicy.applyAnswer(usedOn(3), answer, now)
             assertTrue(state.done)
             assertFalse(RatingPromptPolicy.shouldPrompt(state, false, false, now.plus(Duration.ofDays(365))))
         }
