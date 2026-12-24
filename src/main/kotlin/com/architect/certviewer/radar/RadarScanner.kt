@@ -95,7 +95,7 @@ class RadarScanner(
             return RadarRules.analyze(certificates, null, now, expiringDays, clientAuthNotice) + revocation(certificates)
         }
         val document = CertificateDocuments.parse(content) as? CertificateDocument.Certificates ?: return emptyList()
-        val pemText = if (content.firstOrNull() == 0x30.toByte()) null else String(content, Charsets.UTF_8)
+        val pemText = if (content.firstOrNull() == 0x30.toByte()) null else CertificateDocuments.decodePemText(content)
         return RadarRules.analyze(document.certificates, pemText, now, expiringDays, clientAuthNotice) + revocation(document.certificates)
     }
 

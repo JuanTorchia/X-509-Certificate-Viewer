@@ -27,6 +27,19 @@ class CertificateDocumentsTest {
     }
 
     @Test
+    fun readsUtf16PemWithByteOrderMark() {
+        val pem = TestPki.pem("CERTIFICATE", leaf.encoded) + TestPki.pem("CERTIFICATE", root.encoded)
+        for (charset in listOf(Charsets.UTF_16LE, Charsets.UTF_16BE)) {
+            val content = "\uFEFF$pem".toByteArray(charset)
+            assertEquals(pem, CertificateDocuments.decodePemText(content))
+            assertSubjects(listOf("CN=leaf.example.test", "CN=CertView Test CA"), CertificateDocuments.parse(content))
+        }
+        assertNull(CertificateDocuments.parse(byteArrayOf(0xFF.toByte(), 0xFE.toByte())))
+        assertNull(CertificateDocuments.parse(byteArrayOf(0xFF.toByte())))
+        assertNull(CertificateDocuments.parse(ByteArray(0)))
+    }
+
+    @Test
     fun readsPkcs7UnderEveryPemLabel() {
         val p7b = TestPki.pkcs7(listOf(leaf, root))
         for (label in listOf("PKCS7", "CMS", "PKCS #7 SIGNED DATA", "CERTIFICATE CHAIN")) {

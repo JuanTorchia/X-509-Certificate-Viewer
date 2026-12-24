@@ -23,6 +23,10 @@
   `.req` files open in the viewer when they hold a certificate, PKCS#7 bundle,
   signing request or CRL.
 
+- PEM files saved as UTF-16 with a byte order mark, which is what `>` writes in
+  Windows PowerShell 5.1, open in the viewer. Certificate Radar and the bundle
+  review read them too.
+
 ### Documentation
 
 - Document the Monday stable-release limit, the same-commit 72-hour promotion

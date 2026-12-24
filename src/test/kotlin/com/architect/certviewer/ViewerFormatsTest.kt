@@ -35,6 +35,7 @@ class ViewerFormatsTest : BasePlatformTestCase() {
         val withoutCertificate = mapOf(
             "privkey.pem" to TestPki.pem("PRIVATE KEY", ByteArray(48)),
             "id_ed25519.pem" to TestPki.pem("OPENSSH PRIVATE KEY", "openssh-key-v1\u0000".toByteArray()),
+            "dhxparam.pem" to TestPki.pem("X9.42 DH PARAMETERS", ByteArray(48)),
             "dhparam.pem" to TestPki.pem("DH PARAMETERS", ByteArray(48)),
             "empty.crt" to "",
         )
@@ -54,6 +55,10 @@ class ViewerFormatsTest : BasePlatformTestCase() {
             binaryFile("der.crt", certificate),
             // DER larger than the content sniff is accepted as before.
             binaryFile("large-der.cer", certificate + ByteArray(100_000)),
+            binaryFile("powershell.pem", "\uFEFF$pem".toByteArray(Charsets.UTF_16LE)),
+            binaryFile("big-endian.crt", "\uFEFF$pem".toByteArray(Charsets.UTF_16BE)),
+            binaryFile("powershell.txt", "\uFEFF$pem".toByteArray(Charsets.UTF_16LE)),
+            binaryFile("bundle.cer", TestPki.pkcs7(listOf(TestPki.certificate("bundle.example.test")))),
         )
         for (file in files) assertEquals(file.name, ViewerEditorProvider.EDITOR_TYPE_ID, editorTypes(file).first())
     }
