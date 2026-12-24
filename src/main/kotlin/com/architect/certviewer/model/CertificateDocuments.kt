@@ -26,6 +26,7 @@ object CertificateDocuments {
     private val CERTIFICATE_TYPES = setOf("CERTIFICATE", "X509 CERTIFICATE", TRUSTED_CERTIFICATE_TYPE)
     private val PKCS7_TYPES = setOf("PKCS7", "CMS", "PKCS #7 SIGNED DATA", "CERTIFICATE CHAIN")
     private val REQUEST_TYPES = setOf("CERTIFICATE REQUEST", "NEW CERTIFICATE REQUEST")
+    private val UTF16_BOMS = setOf(0xFFFE, 0xFEFF)
     private const val CRL_TYPE = "X509 CRL"
     private val RECOGNISED_TYPES = CERTIFICATE_TYPES + PKCS7_TYPES + REQUEST_TYPES + CRL_TYPE
 
@@ -33,9 +34,15 @@ object CertificateDocuments {
     fun hasRecognisedPemBlock(text: CharSequence): Boolean =
         RECOGNISED_TYPES.any { text.contains("-----BEGIN $it-----") }
 
+    /** Text of a PEM file: UTF-16 when it starts with that BOM (`>` in Windows PowerShell 5.1), UTF-8 otherwise. */
+    fun decodePemText(content: ByteArray): String {
+        val isUtf16 = content.size >= 2 && (content[0].toInt() and 0xFF shl 8 or (content[1].toInt() and 0xFF)) in UTF16_BOMS
+        return String(content, if (isUtf16) Charsets.UTF_16 else Charsets.UTF_8)
+    }
+
     fun parse(content: ByteArray, maxBytes: Int = X509ParserService.MAX_CERTIFICATE_BYTES): CertificateDocument? {
         if (content.size > maxBytes) return null
-        return if (content.firstOrNull() == 0x30.toByte()) parseDer(content) else parsePem(String(content, Charsets.UTF_8))
+        return if (content.firstOrNull() == 0x30.toByte()) parseDer(content) else parsePem(decodePemText(content))
     }
 
     private fun parseDer(der: ByteArray): CertificateDocument? {

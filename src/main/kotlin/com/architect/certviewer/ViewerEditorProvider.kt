@@ -69,19 +69,20 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
             if (file.length > X509ParserService.MAX_CERTIFICATE_BYTES) {
                 true
             } else {
-                val content = file.inputStream.use { it.readAllBytes() }
-                content.firstOrNull() == 0x30.toByte() || CertificateDocuments.hasRecognisedPemBlock(String(content, Charsets.UTF_8))
+                // VirtualFile.getInputStream() drops the BOM that tells UTF-16 from UTF-8.
+                val content = file.contentsToByteArray()
+                content.firstOrNull() == 0x30.toByte() || CertificateDocuments.hasRecognisedPemBlock(CertificateDocuments.decodePemText(content))
             }
         } catch (e: Exception) {
             false
         }
 
         private fun hasCertificateContent(file: VirtualFile): Boolean = try {
-            val head = file.inputStream.use { it.readNBytes(SNIFF_BYTES) }
+            val head = file.contentsToByteArray().let { it.copyOf(minOf(it.size, SNIFF_BYTES)) }
             if (head.firstOrNull() == 0x30.toByte()) {
                 file.length <= SNIFF_BYTES && CertificateDocuments.parse(head) != null
             } else {
-                CertificateDocuments.hasRecognisedPemBlock(String(head, Charsets.UTF_8))
+                CertificateDocuments.hasRecognisedPemBlock(CertificateDocuments.decodePemText(head))
             }
         } catch (e: Exception) {
             false
@@ -169,7 +170,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
         when (val document = CertificateDocuments.parse(content, maxBytes)) {
             is CertificateDocument.Certificates -> {
                 // Bundle review works on PEM text; DER content has no blocks to review.
-                val review = if (content.firstOrNull() == 0x30.toByte()) null else reviewBundle(String(content, Charsets.UTF_8))
+                val review = if (content.firstOrNull() == 0x30.toByte()) null else reviewBundle(CertificateDocuments.decodePemText(content))
                 // A fetched chain lives in a read-only in-memory file: it can be saved, not reordered in place.
                 val fetched = file.getUserData(FetchedChainReport.KEY)
                 lateinit var show: (List<com.architect.certviewer.revocation.RevocationResult>?) -> Unit
