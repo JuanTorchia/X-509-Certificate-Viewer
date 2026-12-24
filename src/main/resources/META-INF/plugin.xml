@@ -53,6 +53,13 @@
     ]]></description>
 
     <change-notes><![CDATA[
+    <p><b>1.9.10</b></p>
+    <ul>
+      <li>PEM files saved as UTF-16 with a byte order mark, which is what <code>&gt;</code> writes in Windows PowerShell 5.1, open in the viewer. Certificate Radar and the bundle review read them too.</li>
+      <li>A <code>.pem</code> file without a certificate, such as certbot's <code>privkey.pem</code> or <code>dhparam.pem</code>, opens in the text editor instead of showing an error in the viewer.</li>
+      <li>Settings | Tools | CertView X.509 | Certificate Radar names the expiry warning threshold (1–3650 days, 30 by default). Applying a new value refreshes an existing Radar report.</li>
+      <li>The rating notification can appear after three days of use over at least one week, instead of five days over two weeks. It still appears at most twice and never in the first session. Later and Don't ask again work as before.</li>
+    </ul>
     <p><b>1.9.9</b></p>
     <ul>
       <li>CertView no longer requires the Terminal plugin: with Terminal disabled the plugin loads normally and Local Development CA copies the trust store command to the clipboard instead of running it.</li>
