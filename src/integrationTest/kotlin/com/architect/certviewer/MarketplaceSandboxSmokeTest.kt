@@ -14,6 +14,7 @@ import com.intellij.ide.starter.project.LocalProjectInfo
 import com.intellij.ide.starter.runner.Starter
 import com.intellij.driver.sdk.ui.ui
 import com.intellij.driver.sdk.ui.UiRobot
+import com.intellij.driver.client.Driver
 import com.intellij.driver.client.Remote
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -166,6 +167,10 @@ class MarketplaceSandboxSmokeTest {
             }
 
             val uiRobot = ui
+            waitUntil(60_000, "the certificate viewer") {
+                showFixture("exported-certificate.txt")
+                uiRobot.xx { byVisibleText("Show ASN.1 structure") }.list().isNotEmpty()
+            }
             uiRobot.x { byVisibleText("Certificate Analysis") }
             uiRobot.x { byVisibleText("Not After") }
             uiRobot.x { byVisibleText("Public Key") }
@@ -179,8 +184,19 @@ class MarketplaceSandboxSmokeTest {
                 cast(asn1Toggle.component, AbstractButtonRef::class).doClick()
             }
             waitUntil(30_000, "the expanded ASN.1 view") {
+                showFixture("exported-certificate.txt")
                 uiRobot.xx { byType("com.intellij.ui.treeStructure.Tree") }.list().size > treeCountBeforeExpansion
             }
+        }
+    }
+
+    // IntelliJ IDEA Ultimate opens a "Trial" tab on its own some seconds after startup and hides the fixture.
+    // It has no setting to turn that off, so select the fixture again before looking for its components.
+    private fun Driver.showFixture(name: String) {
+        withContext(OnDispatcher.EDT, LockSemantics.NO_LOCK) {
+            val project = singleProject()
+            val file = findFile(name, project) ?: error("Fixture was not found in the test project")
+            service(FileEditorManager::class, project).openFile(file, true, true)
         }
     }
 
