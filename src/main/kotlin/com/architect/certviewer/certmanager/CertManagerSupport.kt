@@ -97,6 +97,11 @@ object CertManagerValidator {
             findings += finding(resource, "dnsNames", "empty-names", "Certificate has no dnsNames or commonName; the issued certificate will not identify a host.")
         }
 
+        val repeated = dnsNames.filterNot { it.contains("{{") }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        if (repeated.isNotEmpty()) {
+            findings += finding(resource, "dnsNames", "duplicate-dns-names", "dnsNames repeats ${repeated.joinToString()}; cert-manager 1.22 and later reject duplicate names.")
+        }
+
         val duration = durationMillis(spec.string("duration") ?: "2160h")
         val renewBefore = spec.string("renewBefore")?.let(::durationMillis)
         if (duration != null && duration < 60 * 60 * 1000) {
@@ -118,12 +123,14 @@ object CertManagerValidator {
         val privateKey = spec.mapping("privateKey")
         val algorithm = privateKey?.string("algorithm") ?: "RSA"
         val size = privateKey?.int("size")
-        if (!resource.dynamic && algorithm !in setOf("RSA", "ECDSA", "Ed25519")) {
+        if (!resource.dynamic && algorithm !in setOf("RSA", "ECDSA", "Ed25519", "MLDSA")) {
             findings += finding(resource, "algorithm", "unsupported-key-algorithm", "Private-key algorithm $algorithm is not supported by cert-manager.")
         } else if (algorithm == "RSA" && size != null && size < 2048) {
             findings += finding(resource, "size", "weak-rsa-key", "RSA private key size $size is weak; use at least 2048 bits.")
         } else if (algorithm == "ECDSA" && size != null && size !in setOf(256, 384, 521)) {
             findings += finding(resource, "size", "unsupported-ecdsa-size", "ECDSA key size must be 256, 384, or 521 bits.")
+        } else if (algorithm == "MLDSA" && size != null && size !in setOf(44, 65, 87)) {
+            findings += finding(resource, "size", "unsupported-mldsa-size", "ML-DSA key size must be 44, 65, or 87 (the ML-DSA parameter set).")
         }
         if (privateKey?.string("rotationPolicy") == "Never") {
             findings += finding(resource, "rotationPolicy", "rotation-policy-never", "rotationPolicy: Never reuses the private key; Always is safer and is the current cert-manager default.", CertManagerFinding.Severity.INFO)
@@ -160,7 +167,13 @@ object CertManagerValidator {
 
         val secretName = spec.mapping("ca")?.string("secretName")
         if (complete && secretName != null && !secretName.contains("{{")) {
-            val found = workspace.any { it.kind == "Secret" && it.name == secretName && it.namespace == resource.namespace }
+            val found = workspace.any {
+                it.namespace == resource.namespace && (
+                    it.kind == "Secret" && it.name == secretName ||
+                        // cert-manager itself creates the Secret of a CA bootstrapped with a Certificate.
+                        it.apiVersion == CERT_MANAGER_API_VERSION && it.kind == "Certificate" && it.spec?.string("secretName") == secretName
+                    )
+            }
             if (!found) findings += finding(resource, "secretName", "ca-secret-not-found", "CA signing Secret $secretName was not found in namespace ${resource.namespace}.")
         }
         return findings
@@ -305,9 +318,9 @@ class CertManagerJsonSchemaProviderFactory : JsonSchemaProviderFactory, DumbAwar
 
     private class Provider : JsonSchemaFileProvider {
         override fun isAvailable(file: VirtualFile): Boolean = file.extension.equals("yaml", true) || file.extension.equals("yml", true)
-        override fun getName(): String = "cert-manager v1.21.3"
+        override fun getName(): String = "cert-manager v1.22.0"
         override fun getSchemaFile(): VirtualFile =
-            requireNotNull(JsonSchemaProviderFactory.getResourceFile(CertManagerJsonSchemaProviderFactory::class.java, "/catalog/cert-manager/v1.21.3/schema.json"))
+            requireNotNull(JsonSchemaProviderFactory.getResourceFile(CertManagerJsonSchemaProviderFactory::class.java, "/catalog/cert-manager/v1.22.0/schema.json"))
         override fun getSchemaType(): SchemaType = SchemaType.embeddedSchema
         override fun isUserVisible(): Boolean = false
     }

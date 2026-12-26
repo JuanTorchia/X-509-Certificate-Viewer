@@ -22,7 +22,7 @@ data class RemoteHostResult(
         "expired" in statuses -> 0
         "expires <30 days" in statuses -> 1
         "hostname mismatch" in statuses -> 2
-        "incomplete chain" in statuses -> 3
+        "incomplete chain" in statuses || "untrusted" in statuses -> 3
         ChromeP256.STATUS in statuses -> 3
         "self-signed" in statuses -> 4
         "weak key" in statuses -> 5
@@ -35,11 +35,17 @@ object RemoteHostRules {
         val leaf = chain.certificates.first()
         val last = chain.certificates.last()
         val days = Duration.between(now, leaf.notAfter.toInstant()).toDays()
+        val expired = leaf.notAfter.toInstant() < now
+        val selfSigned = isSelfSigned(leaf)
         val statuses = buildList {
-            if (leaf.notAfter.toInstant() < now) add("expired") else if (days < 30) add("expires <30 days")
+            if (expired) add("expired") else if (days < 30) add("expires <30 days")
             if (!chain.hostname.matches) add("hostname mismatch")
-            if (!chain.trust.trusted && last.issuerX500Principal != last.subjectX500Principal) add("incomplete chain")
-            if (isSelfSigned(leaf)) add("self-signed")
+            if (!chain.trust.trusted) {
+                if (last.issuerX500Principal != last.subjectX500Principal) add("incomplete chain")
+                // An expired or self-signed leaf already explains why validation failed.
+                else if (!selfSigned && !expired) add("untrusted")
+            }
+            if (selfSigned) add("self-signed")
             if (ChromeP256.dependencies(chain.certificates, anchors).isNotEmpty()) add(ChromeP256.STATUS)
             if (RadarRules.weakKey(leaf) != null) add("weak key")
             if (isEmpty()) add("OK")
