@@ -329,7 +329,7 @@ selected in the Project view or open in the editor:
   or PKCS#7 file, to `<name>.pem` next to it. Private keys are never exported.
 - **Generate Self-Signed Certificate...**: creates an RSA 2048/3072 or EC
   P-256/P-384 key and a TLS server certificate with the common name, DNS names
-  (wildcards allowed) and validity you choose. It writes `<name>.p12` (key and
+  (wildcards allowed), IP addresses and validity you choose. It writes `<name>.p12` (key and
   certificate, protected by the password you enter) and `<name>.pem`
   (certificate only) next to the selected file. The private key is never shown
   and exists only inside the PKCS#12 file. Built with the JDK only.

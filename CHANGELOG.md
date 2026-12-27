@@ -16,6 +16,11 @@
 
 ### Fixed
 
+- **Generate Self-Signed Certificate** and the keystore manager's certificate
+  and CSR generation write IP addresses as IP entries in the Subject
+  Alternative Name. They were written as DNS names, so clients connecting to
+  `https://127.0.0.1` rejected the certificate. IPv6 addresses are accepted
+  too, and a mistyped address such as `10.0.0.256` is rejected.
 - A `.pem` file without a certificate no longer opens in the viewer with
   "Unsupported file format or invalid certificate". Private keys (certbot's
   `privkey.pem`), DH parameters (`dhparam.pem`) and OpenSSH keys saved as

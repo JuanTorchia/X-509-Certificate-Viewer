@@ -59,6 +59,6 @@ class SelfSignedCertificatesTest {
     @Test
     fun validatesDnsNames() {
         for (name in listOf("localhost", "api.example.test", "*.example.test", "xn--bcher-kva.example")) assertTrue(name, SelfSignedCertificates.isValidDnsName(name))
-        for (name in listOf("", "-bad.example", "a..b", "spaces here", "*.*.example", "ünicode.example")) assertFalse(name, SelfSignedCertificates.isValidDnsName(name))
+        for (name in listOf("", "-bad.example", "a..b", "spaces here", "*.*.example", "ünicode.example", "10.0.0.256")) assertFalse(name, SelfSignedCertificates.isValidDnsName(name))
     }
 }
