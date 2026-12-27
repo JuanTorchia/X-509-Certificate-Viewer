@@ -10,10 +10,12 @@ import java.math.BigInteger
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.security.GeneralSecurityException
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyStore
 import java.security.PrivateKey
+import java.security.PublicKey
 import java.security.Signature
 import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
@@ -47,7 +49,7 @@ class KeystoreManager private constructor(val type: String, private val store: K
         val chain = certificates(chainBytes).toTypedArray()
         require(chain.isNotEmpty()) { "A private-key entry needs a certificate chain" }
         val key = parsePrivateKey(privateKeyPem)
-        require(keyMatches(key, chain.first().publicKey.algorithm)) { "Private key algorithm does not match the leaf certificate" }
+        require(keyMatches(key, chain.first().publicKey)) { "The private key does not match the first certificate of the chain, which must be the leaf" }
         store.setKeyEntry(alias, key, entryPassword, chain)
     }
 
@@ -240,10 +242,21 @@ class KeystoreManager private constructor(val type: String, private val store: K
                 ?: error("Unsupported private key algorithm")
         }
 
-        private fun keyMatches(key: PrivateKey, certificateAlgorithm: String): Boolean = when {
-            key.algorithm.equals(certificateAlgorithm, true) -> true
-            key.algorithm.equals("EdDSA", true) && certificateAlgorithm.startsWith("Ed") -> true
-            else -> false
+        /** The JCA derives no public key from a private one, so the certificate has to verify a signature made with the key. */
+        private fun keyMatches(key: PrivateKey, publicKey: PublicKey): Boolean {
+            val algorithm = when (key.algorithm) {
+                "RSA" -> "SHA256withRSA"
+                "EC" -> "SHA256withECDSA"
+                "DSA" -> "SHA256withDSA"
+                else -> key.algorithm
+            }
+            val message = "CertView key check".toByteArray()
+            val signature = Signature.getInstance(algorithm).run { initSign(key); update(message); sign() }
+            return try {
+                Signature.getInstance(algorithm).run { initVerify(publicKey); update(message); verify(signature) }
+            } catch (_: GeneralSecurityException) {
+                false // The certificate holds another key type, curve or size.
+            }
         }
 
         private fun csr(pair: KeyPair, choice: KeyChoice, subject: X500Principal, dnsNames: List<String>): String {

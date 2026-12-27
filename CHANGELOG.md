@@ -22,6 +22,10 @@
   `.pem` open in the text editor. `.pem`, `.crt`, `.cer`, `.cert`, `.csr` and
   `.req` files open in the viewer when they hold a certificate, PKCS#7 bundle,
   signing request or CRL.
+- Importing a private key into a keystore checks that it belongs to the
+  certificate. Only the algorithm was compared, so an RSA key could be stored
+  with another RSA certificate and the server failed later, during the TLS
+  handshake.
 
 - PEM files saved as UTF-16 with a byte order mark, which is what `>` writes in
   Windows PowerShell 5.1, open in the viewer. Certificate Radar and the bundle
