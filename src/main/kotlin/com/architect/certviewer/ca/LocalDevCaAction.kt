@@ -1,6 +1,7 @@
 package com.architect.certviewer.ca
 
 import com.architect.certviewer.rating.RatingPrompt
+import com.architect.certviewer.tools.OwnerOnlyFiles
 import com.architect.certviewer.tools.SelfSignedCertificates
 import com.architect.certviewer.ui.chooseValue
 import com.intellij.notification.NotificationGroupManager
@@ -19,7 +20,6 @@ import com.intellij.openapi.application.PathManager
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
-import java.nio.file.attribute.PosixFilePermission
 
 class LocalDevCaAction : DumbAwareAction() {
     override fun update(e: AnActionEvent) { e.presentation.isEnabled = e.project != null }
@@ -88,10 +88,8 @@ class LocalDevCaAction : DumbAwareAction() {
                     )
                     outputs.forEach { (name, bytes) ->
                         val target = directory.toNioPath().resolve(name)
-                        Files.write(target, bytes, StandardOpenOption.CREATE_NEW)
-                        if (!name.endsWith("-cert.pem")) runCatching {
-                            Files.setPosixFilePermissions(target, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE))
-                        }
+                        if (name.endsWith("-cert.pem")) Files.write(target, bytes, StandardOpenOption.CREATE_NEW)
+                        else OwnerOnlyFiles.create(target, bytes)
                     }
                     directory.refresh(false, false)
                     open(project, directory.toNioPath().resolve("$base-cert.pem"))
