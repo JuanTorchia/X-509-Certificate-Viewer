@@ -3,17 +3,21 @@ package com.architect.certviewer.keystore
 import com.architect.certviewer.TestPki
 import com.architect.certviewer.tools.KeyChoice
 import com.architect.certviewer.tools.SelfSignedCertificates
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.file.FileSystems
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.nio.file.attribute.PosixFilePermissions
+import java.security.KeyStore
+import javax.security.auth.x500.X500Principal
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.nio.file.Files
-import java.nio.file.Paths
-import java.security.KeyStore
-import javax.security.auth.x500.X500Principal
 
 class KeystoreManagerTest {
     private val password = "changeit".toCharArray()
@@ -81,6 +85,48 @@ class KeystoreManagerTest {
         assertEquals("old", Files.readString(backup))
         assertEquals("new", Files.readString(target))
         assertFalse(Files.exists(dir.resolve("store.jks.bak-2")))
+    }
+
+    @Test
+    fun `a rewrite and its backup keep the permissions`() {
+        val dir = posixDirectory()
+        for (permissions in listOf("rw-------", "rw-r-----", "rw-rw-r--")) {
+            val target = dir.resolve("$permissions.p12")
+            Files.writeString(target, "old")
+            Files.setPosixFilePermissions(target, PosixFilePermissions.fromString(permissions))
+            val backup = KeystoreManager.writeSafely(target, "new".toByteArray(), true)!!
+            assertEquals("new", Files.readString(target))
+            assertEquals(listOf(permissions, permissions), listOf(target, backup).map(::permissions))
+        }
+    }
+
+    @Test
+    fun `a new file is readable only by its owner`() {
+        val target = posixDirectory().resolve("server.key")
+        KeystoreManager.writeSafely(target, "key".toByteArray(), false)
+        assertEquals("rw-------", permissions(target))
+    }
+
+    @Test
+    fun `a symbolic link stays a link and the file it points to is updated`() {
+        val dir = posixDirectory()
+        val real = Files.createDirectory(dir.resolve("real")).resolve("store.p12")
+        Files.writeString(real, "old")
+        Files.setPosixFilePermissions(real, PosixFilePermissions.fromString("rw-------"))
+        val link = Files.createSymbolicLink(dir.resolve("store.p12"), Path.of("real", "store.p12"))
+        val backup = KeystoreManager.writeSafely(link, "new".toByteArray(), true)!!
+        assertEquals(Path.of("real", "store.p12"), Files.readSymbolicLink(link))
+        assertEquals("new", Files.readString(real))
+        assertEquals(dir.resolve("store.p12.bak"), backup)
+        assertEquals("old", Files.readString(backup))
+        assertEquals(listOf("rw-------", "rw-------"), listOf(real, backup).map(::permissions))
+    }
+
+    private fun permissions(file: Path): String = PosixFilePermissions.toString(Files.getPosixFilePermissions(file))
+
+    private fun posixDirectory(): Path {
+        assumeTrue("posix" in FileSystems.getDefault().supportedFileAttributeViews())
+        return Files.createTempDirectory("certview-permissions")
     }
 
     @Test

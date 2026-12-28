@@ -24,10 +24,13 @@ private fun notify(project: Project, message: String, type: NotificationType = N
 }
 
 /** Writes [bytes] as a new file in [directory], never overwriting an existing one. */
-private fun writeBeside(project: Project, directory: VirtualFile, baseName: String, extension: String, bytes: ByteArray): VirtualFile =
+internal fun writeBeside(project: Project, directory: VirtualFile, baseName: String, extension: String, bytes: ByteArray, ownerOnly: Boolean = false): VirtualFile =
     WriteCommandAction.writeCommandAction(project).withName("CertView: Write $extension").compute<VirtualFile, Exception> {
         val name = CertificateTools.freeName(baseName, extension) { directory.findChild(it) != null }
-        directory.createChildData(CertificateTools, name).also { it.setBinaryContent(bytes) }
+        directory.createChildData(CertificateTools, name).also { file ->
+            if (ownerOnly) file.fileSystem.getNioPath(file)?.let(OwnerOnlyFiles::restrict)
+            file.setBinaryContent(bytes)
+        }
     }
 
 class ConvertToPemAction : DumbAwareAction() {
@@ -85,7 +88,7 @@ class GenerateSelfSignedAction : DumbAwareAction() {
                 val certificate = SelfSignedCertificates.create(keyPair, request.key, request.commonName, request.dnsNames, request.validityDays)
                 certificate to SelfSignedCertificates.pkcs12(keyPair, certificate, request.alias, request.password)
             }, "Generating ${request.key.label} key and certificate", false, project)
-            val store = writeBeside(project, directory, request.baseName, "p12", pkcs12)
+            val store = writeBeside(project, directory, request.baseName, "p12", pkcs12, ownerOnly = true)
             val pem = writeBeside(project, directory, store.nameWithoutExtension, "pem", CertificateTools.toPem(listOf(certificate)).toByteArray())
             OpenFileDescriptor(project, pem).navigate(true)
             notify(project, "Wrote ${store.name} (private key and certificate, password protected) and ${pem.name} (certificate only) in ${directory.presentableUrl}.")

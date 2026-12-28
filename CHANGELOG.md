@@ -21,6 +21,14 @@
   Alternative Name. They were written as DNS names, so clients connecting to
   `https://127.0.0.1` rejected the certificate. IPv6 addresses are accepted
   too, and a mistyped address such as `10.0.0.256` is rejected.
+
+- The keystore manager keeps the permissions, owner and symbolic link of a file
+  it rewrites. A keystore shared with a group (`640`) became readable only by
+  its owner, so a service could no longer open it, and a symbolic link was
+  replaced by a regular file while the keystore it pointed to kept the old
+  password. The `.p12` from **Generate Self-Signed Certificate** is created
+  readable only by its owner (`600`) instead of by every user of the machine.
+
 - A `.pem` file without a certificate no longer opens in the viewer with
   "Unsupported file format or invalid certificate". Private keys (certbot's
   `privkey.pem`), DH parameters (`dhparam.pem`) and OpenSSH keys saved as

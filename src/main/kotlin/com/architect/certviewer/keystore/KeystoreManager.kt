@@ -6,10 +6,16 @@ import com.architect.certviewer.tools.KeyChoice
 import com.architect.certviewer.tools.SelfSignedCertificates
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.math.BigInteger
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.FileSystemException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFileAttributeView
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
 import java.security.KeyPair
@@ -189,28 +195,67 @@ class KeystoreManager private constructor(val type: String, private val store: K
         fun open(data: ByteArray, password: CharArray, type: String): KeystoreManager =
             KeystoreManager(type.uppercase(), KeyStore.getInstance(type.uppercase()).apply { load(ByteArrayInputStream(data), password) })
 
-        /** Transactional write. Overwriting requires confirmation and always creates a unique sibling backup. */
+        /**
+         * Transactional write. Overwriting requires confirmation and always creates a unique sibling backup.
+         * An existing file keeps its permissions, owner and symbolic link; a new one is readable only by its owner.
+         */
         fun writeSafely(target: Path, data: ByteArray, overwriteConfirmed: Boolean): Path? {
             var backup: Path? = null
-            if (Files.exists(target)) {
+            val existing = Files.exists(target)
+            if (existing) {
                 require(overwriteConfirmed) { "Refusing to overwrite without explicit confirmation: $target" }
                 backup = uniqueBackup(target)
                 Files.copy(target, backup, StandardCopyOption.COPY_ATTRIBUTES)
             }
-            Files.createDirectories(target.toAbsolutePath().parent)
-            val temporary = Files.createTempFile(target.toAbsolutePath().parent, ".${target.fileName}.", ".tmp")
+            val destination = if (existing) target.toRealPath() else target.toAbsolutePath()
+            Files.createDirectories(destination.parent)
+            val temporary = Files.createTempFile(destination.parent, ".${destination.fileName}.", ".tmp")
             try {
                 Files.write(temporary, data)
+                if (existing && !copyOwnerAndPermissions(destination, temporary)) {
+                    // Only a privileged user can give a file away, so a file owned by someone else is rewritten in place.
+                    Files.delete(temporary)
+                    rewriteInPlace(destination, data, backup!!)
+                    return backup
+                }
                 try {
-                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(temporary, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                 } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                    Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING)
                 }
             } catch (failure: Exception) {
                 Files.deleteIfExists(temporary)
                 throw failure
             }
             return backup
+        }
+
+        /** Returns false when the current user may not assign the owner or group. */
+        private fun copyOwnerAndPermissions(from: Path, to: Path): Boolean {
+            val source = Files.getFileAttributeView(from, PosixFileAttributeView::class.java)?.readAttributes() ?: return true
+            val view = Files.getFileAttributeView(to, PosixFileAttributeView::class.java)
+            val own = view.readAttributes()
+            try {
+                if (own.owner() != source.owner()) view.setOwner(source.owner())
+                if (own.group() != source.group()) view.setGroup(source.group())
+            } catch (_: FileSystemException) {
+                return false
+            }
+            view.setPermissions(source.permissions())
+            return true
+        }
+
+        private fun rewriteInPlace(destination: Path, data: ByteArray, backup: Path) {
+            try {
+                FileChannel.open(destination, StandardOpenOption.WRITE).use { channel ->
+                    val buffer = ByteBuffer.wrap(data)
+                    while (buffer.hasRemaining()) channel.write(buffer)
+                    channel.truncate(data.size.toLong())
+                }
+            } catch (failure: IOException) {
+                runCatching { Files.write(destination, Files.readAllBytes(backup)) }.onFailure(failure::addSuppressed)
+                throw failure
+            }
         }
 
         private fun uniqueBackup(target: Path): Path = generateSequence(1) { it + 1 }
