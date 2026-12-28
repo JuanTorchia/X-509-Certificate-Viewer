@@ -46,13 +46,13 @@ object ChromeP256 {
             var current = start
             var anchored = false
             while (true) {
-                val root = anchors.firstOrNull { issuedBy(current, it) }
+                val root = anchors.firstOrNull { current.isIssuedBy(it) }
                 if (root != null) {
                     if (root !in seen) path += root to null
                     anchored = true
                     break
                 }
-                val nextIndex = chain.indices.firstOrNull { chain[it] !in seen && issuedBy(current, chain[it]) } ?: break
+                val nextIndex = chain.indices.firstOrNull { chain[it] !in seen && current.isIssuedBy(chain[it]) } ?: break
                 current = chain[nextIndex]
                 seen += current
                 path += current to nextIndex
@@ -74,9 +74,6 @@ object ChromeP256 {
         return "$subject an ECDSA P-256 key: ${if (enforced(now)) "since" else "from"} 2027-03-15 (Chrome 164) Chrome rejects publicly-trusted chains " +
             "that include a P-256 CA, including certificates already issued. Reissue from a CA chain without P-256 keys (P-384 or RSA 3072+)."
     }
-
-    private fun issuedBy(child: X509Certificate, issuer: X509Certificate): Boolean =
-        child.issuerX500Principal == issuer.subjectX500Principal && runCatching { child.verify(issuer.publicKey) }.isSuccess
 
     private fun isP256(cert: X509Certificate): Boolean {
         val params = (cert.publicKey as? ECPublicKey)?.params ?: return false

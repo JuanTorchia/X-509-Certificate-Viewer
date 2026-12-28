@@ -1,5 +1,6 @@
 package com.architect.certviewer.bundle
 
+import com.architect.certviewer.model.isIssuedBy
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
@@ -45,7 +46,7 @@ object PemBundleReview {
         val label: String = commonName(x509) ?: x509.serialNumber.toString(16).uppercase()
         val spkiSha256: ByteArray = sha256(x509.publicKey.encoded)
         val isCA: Boolean = x509.basicConstraints >= 0
-        val selfSigned: Boolean = issuedBy(x509, x509)
+        val selfSigned: Boolean = x509.isIssuedBy(x509)
     }
 
     private class ReviewKey(val block: PemBlock, val encrypted: Boolean, val spkiSha256: ByteArray?)
@@ -152,7 +153,7 @@ object PemBundleReview {
     private fun buildChain(certs: List<ReviewCert>): Chain {
         if (certs.isEmpty()) return Chain(null, emptyList(), null)
         val issuerOf = certs.mapNotNull { child ->
-            certs.firstOrNull { candidate -> candidate !== child && issuedBy(child.x509, candidate.x509) }?.let { child to it }
+            certs.firstOrNull { candidate -> candidate !== child && child.x509.isIssuedBy(candidate.x509) }?.let { child to it }
         }.toMap()
         val issuers = issuerOf.values.toSet()
         val notIssuers = certs.filter { it !in issuers }
@@ -240,11 +241,6 @@ object PemBundleReview {
     // RFC 1421 headers (Proc-Type, DEK-Info) precede a blank line; they are not part of the base64 body.
     private fun decodeBody(body: String): ByteArray =
         Base64.getMimeDecoder().decode(body.lineSequence().filterNot { ':' in it }.joinToString(""))
-
-    /** Issuer name matches the child's issuer field and the issuer's public key verifies the child's signature. */
-    private fun issuedBy(child: X509Certificate, issuer: X509Certificate): Boolean =
-        child.issuerX500Principal == issuer.subjectX500Principal &&
-            runCatching { child.verify(issuer.publicKey) }.isSuccess
 
     private fun commonName(cert: X509Certificate): String? = runCatching {
         LdapName(cert.subjectX500Principal.name).rdns.lastOrNull { it.type.equals("CN", ignoreCase = true) }?.value?.toString()
