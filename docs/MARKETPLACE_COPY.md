@@ -73,6 +73,8 @@ policy decisions.
 
 - Open PEM, DER, CRT, CER, P7B, CSR and CRL files from the Project view, with
   a validity banner and an ASN.1 view.
+- Read every certificate in a PEM chain on one page: leaf, intermediates and root
+  each get their own card, in file order, with all their fields and validity.
 - Certificate Radar: project-wide scan for expired, expiring, weak, self-signed
   and misordered certificates plus SC-081 lifetime issues, on project open and
   on demand; revocation checks are a separate opt-in network action.
@@ -125,7 +127,8 @@ Recommended Marketplace tag priority:
 ## Marketplace Admin Checklist
 
 - Upload the reviewed screenshots `docs/assets/marketplace/certificate-viewer.png`
-  and `docs/assets/marketplace/pkcs12-keystore-viewer.png` (1280x800).
+  and `docs/assets/marketplace/pkcs12-keystore-viewer.png` (1280x800), and
+  `docs/assets/marketplace/pem-chain-viewer.png` (1840x1480).
 - Set source code URL to the public GitHub repository.
 - Set issue tracker URL to GitHub Issues.
 - Set documentation URL to the README.

@@ -47,6 +47,10 @@ xdotool windowmove "$win" 0 0 windowsize "$win" 1280 800
 import -window "$win" docs/assets/marketplace/certificate-viewer.png
 ```
 
+For `pem-chain-viewer.png`, start `Xvfb :99 -screen 0 1840x1480x24` before the
+script, open `demo-fullchain.pem`, size the window to 1840x1480 and scroll until
+the cards of all three certificates are visible.
+
 Open `demo-keystore.p12` from the Project view, enter `changeit`, and capture
 `pkcs12-keystore-viewer.png` the same way. `certview-demo.gif` is assembled
 from those frames with `convert -delay ... -resize 960x -layers Optimize`.
@@ -95,6 +99,7 @@ The script creates demo files under `build/marketplace-demo/fixtures/`:
 
 - `demo-certificate.pem`
 - `demo-certificate.der`
+- `demo-fullchain.pem` (leaf, intermediate and root; Linux script only)
 - `demo-keystore.p12`
 - `demo-keystore.jks`
 
@@ -106,6 +111,7 @@ artifacts and should not be committed.
 | File | Content |
 | --- | --- |
 | `certificate-viewer.png` | `demo-certificate.pem` in the custom editor. |
+| `pem-chain-viewer.png` | `demo-fullchain.pem`: one card each for the leaf, intermediate and root. |
 | `pkcs12-keystore-viewer.png` | `demo-keystore.p12` after entering the demo password. |
 | `certview-demo.gif` | Certificate, password prompt, keystore. README only. |
 | `viewer-validity-banner.png` | Chain with an expiring leaf: validity banner and certificate card. |

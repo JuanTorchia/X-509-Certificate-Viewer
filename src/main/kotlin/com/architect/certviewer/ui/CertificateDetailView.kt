@@ -5,6 +5,8 @@ import com.architect.certviewer.asn1.Asn1Tree
 import com.architect.certviewer.asn1.DerException
 import com.architect.certviewer.asn1.Oids
 import com.architect.certviewer.model.CertificateFields
+import com.architect.certviewer.model.CertificateRelations
+import com.architect.certviewer.model.CertificateRole
 import com.architect.certviewer.model.ChromeP256
 import com.architect.certviewer.model.CertificateRequest
 import com.architect.certviewer.model.P256CaDependency
@@ -139,19 +141,25 @@ class CertificateDetailView {
         } else if (revocation != null) {
             banners += { createRevocationBanner(revocation) }
         }
-        showPage("Certificate Analysis", banners, connectCards = true, certs.mapIndexed { index, cert -> { createCertificateCard(cert, index == 0, revocation?.getOrNull(index)) } })
+        val relations = CertificateRelations.of(certs)
+        showPage(
+            "Certificate Analysis",
+            banners,
+            certs.mapIndexed { index, cert -> { createCertificateCard(cert, relations[index].role, revocation?.getOrNull(index)) } },
+            arrowAfter = { relations[it].issuedByNext },
+        )
     }
 
     fun displayRequests(requests: List<CertificateRequest>) {
-        showPage("Certificate Signing Request", emptyList(), connectCards = false, requests.map { request -> { createRequestCard(request) } })
+        showPage("Certificate Signing Request", emptyList(), requests.map { request -> { createRequestCard(request) } })
     }
 
     fun displayRevocationLists(crls: List<X509CRL>) {
-        showPage("Certificate Revocation List", emptyList(), connectCards = false, crls.map { crl -> { createCrlCard(crl) } })
+        showPage("Certificate Revocation List", emptyList(), crls.map { crl -> { createCrlCard(crl) } })
     }
 
     // Components are created on the EDT, hence the factories.
-    private fun showPage(title: String, banners: List<() -> JComponent>, connectCards: Boolean, cards: List<() -> JComponent>) {
+    private fun showPage(title: String, banners: List<() -> JComponent>, cards: List<() -> JComponent>, arrowAfter: (Int) -> Boolean = { false }) {
         render(requested.get(), isResult = true) {
             scrollContent.removeAll()
             statusLabel.text = title
@@ -197,7 +205,7 @@ class CertificateDetailView {
                 contentPanel.add(card(), gbc)
                 gbc.gridy++
 
-                if (connectCards && index < cards.size - 1) {
+                if (arrowAfter(index)) {
                     val arrowLabel = JBLabel(AllIcons.General.ArrowDown).apply {
                         horizontalAlignment = SwingConstants.CENTER
                         foreground = JBColor.GRAY
@@ -346,7 +354,7 @@ class CertificateDetailView {
         return bannerOf(JBColor(Color(255, 248, 230), Color(58, 52, 38)), rows)
     }
 
-    private fun createCertificateCard(cert: X509Certificate, isLeaf: Boolean, revocation: RevocationResult? = null): JPanel {
+    private fun createCertificateCard(cert: X509Certificate, role: CertificateRole, revocation: RevocationResult? = null): JPanel {
         val rows = CertificateFields.of(cert).toMutableList()
         revocation?.let {
             rows += "Revocation" to "${it.status} via ${it.method}: ${it.detail}"
@@ -354,7 +362,7 @@ class CertificateDetailView {
         }
         val status = getStatusInfo(cert)
         return createCard(
-            if (isLeaf) "Main Certificate" else "Issuer Certificate",
+            role.title,
             RoundedBadge(status.text, status.icon, status.color),
             rows,
             createValidityProgress(cert),

@@ -116,6 +116,10 @@ A PEM certificate opened in the CertView X.509 editor tab:
 
 ![PEM certificate in the CertView X.509 editor](docs/assets/marketplace/certificate-viewer.png)
 
+A PEM file with a leaf, an intermediate and a root, each in its own card:
+
+![PEM chain in the CertView X.509 editor](docs/assets/marketplace/pem-chain-viewer.png)
+
 A password-protected PKCS#12 keystore showing the leaf and issuer certificates:
 
 ![PKCS#12 keystore in the CertView X.509 editor](docs/assets/marketplace/pkcs12-keystore-viewer.png)
@@ -205,7 +209,8 @@ hosts:
 
 The **Remote Hosts Radar** table is sorted by urgency and shows host, subject,
 issuer, days to expiry, and status. It flags expired and soon-expiring leaf
-certificates, hostname mismatches, incomplete chains, Chrome P-256 CA
+certificates, hostname mismatches, incomplete chains, chains that end in a root
+neither the JDK nor the IDE trusts (`untrusted`), Chrome P-256 CA
 distrust (see Certificate Radar), self-signed leaves, and weak keys. The editor reports malformed manifest entries before scanning.
 
 Each scan is limited to four parallel connections and a 10-second timeout per
@@ -219,7 +224,7 @@ by default because it creates outbound connections.
 CertView recognises `cert-manager.io/v1` `Certificate`, `Issuer`,
 `ClusterIssuer`, and `CertificateRequest` resources in YAML and Helm templates.
 The bundled JSON Schema is generated reproducibly from the official
-cert-manager v1.21.3 CRDs and provides completion, validation, and field
+cert-manager v1.22.0 CRDs and provides completion, validation, and field
 documentation. Hovering a resource summarizes the SANs, validity, key,
 rotation policy, and issuer that will be requested. `CertificateRequest` is
 intentionally hover-only.

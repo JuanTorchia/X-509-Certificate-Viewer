@@ -31,9 +31,27 @@
 - PEM files saved as UTF-16 with a byte order mark, which is what `>` writes in
   Windows PowerShell 5.1, open in the viewer. Certificate Radar and the bundle
   review read them too.
+- cert-manager 1.22 `Certificate` resources with `algorithm: MLDSA` are no
+  longer reported as unsupported. The bundled schema is generated from the
+  v1.22.0 CRDs, and an ML-DSA `size` other than 44, 65 or 87 is reported.
+- A `Certificate` that repeats a name in `dnsNames` gets a warning. The
+  cert-manager 1.22 webhook rejects it.
+- A CA `Issuer` whose Secret is created by a `Certificate` in the project is no
+  longer reported as missing its signing Secret.
+- Remote Hosts Radar shows `untrusted` when a server sends a complete chain that
+  ends in a root neither the JDK nor the IDE trusts, such as a private CA. It
+  showed `OK`.
+
+- A file with unrelated certificates, such as a CA bundle, no longer looks like
+  one chain. The viewer joins two cards with an arrow only when the second
+  certificate signed the first. **Issuer Certificate** is used only for a
+  certificate that signed another one in the file, and unrelated certificates
+  are titled **Certificate**.
 
 ### Documentation
 
+- The Marketplace description and screenshots show how a PEM chain opens: one
+  card per certificate.
 - Document the Monday stable-release limit, the same-commit 72-hour promotion
   window, the opt-in EAP role, and the repository evidence used to review a
   candidate.

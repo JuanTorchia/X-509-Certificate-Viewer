@@ -57,6 +57,24 @@ generate_fixtures() {
         -srcstorepass "$password" -destkeystore "$fixture_dir/demo-keystore.jks" \
         -deststoretype JKS -deststorepass "$password" -noprompt
 
+    keytool -genkeypair -alias demo-issuing-ca -keyalg RSA -keysize 2048 \
+        -dname "CN=CertView Demo Issuing CA,O=CertView X.509 Demo,C=AR" \
+        -storetype PKCS12 -keystore "$work/ca.p12" -storepass "$password" -keypass "$password" -noprompt
+    keytool -certreq -alias demo-issuing-ca -keystore "$work/ca.p12" -storepass "$password" -file "$work/issuing.csr"
+    keytool -gencert -alias demo-root-ca -keystore "$work/ca.p12" -storepass "$password" \
+        -infile "$work/issuing.csr" -outfile "$work/issuing.crt" -rfc -startdate -300d -validity 1825 \
+        -ext bc:c=ca:true,pathlen:0 -ext ku:c=keyCertSign,cRLSign
+    keytool -importcert -alias demo-issuing-ca -file "$work/issuing.crt" \
+        -keystore "$work/ca.p12" -storepass "$password" -noprompt
+    keytool -gencert -alias demo-issuing-ca -keystore "$work/ca.p12" -storepass "$password" \
+        -infile "$work/leaf.csr" -outfile "$work/chain-leaf.crt" -rfc -startdate -120d -validity 365 \
+        -ext "san=dns:api.demo.example,dns:www.demo.example" \
+        -ext "ku=digitalSignature,keyEncipherment" -ext "eku=serverAuth"
+    # -gencert -rfc also writes the issuer chain, so keep only the first certificate of each output.
+    for certificate in chain-leaf issuing ca; do
+        openssl x509 -in "$work/$certificate.crt"
+    done > "$fixture_dir/demo-fullchain.pem"
+
     echo "Demo fixtures generated under $fixture_dir (password: $password)"
 }
 
