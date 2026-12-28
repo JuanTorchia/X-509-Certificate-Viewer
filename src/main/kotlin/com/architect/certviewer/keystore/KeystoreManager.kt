@@ -248,8 +248,7 @@ class KeystoreManager private constructor(val type: String, private val store: K
 
         private fun csr(pair: KeyPair, choice: KeyChoice, subject: X500Principal, dnsNames: List<String>): String {
             val extensions = if (dnsNames.isEmpty()) byteArrayOf() else {
-                val names = dnsNames.map { Der.tlv(Der.CONTEXT or 2, it.toByteArray(Charsets.US_ASCII)) }.toTypedArray()
-                val san = Der.sequence(Der.oid("2.5.29.17"), Der.octetString(Der.sequence(*names)))
+                val san = SelfSignedCertificates.subjectAltName(dnsNames.map(SelfSignedCertificates::parseGeneralName))
                 val extensionRequest = Der.sequence(Der.oid("1.2.840.113549.1.9.14"), Der.tlv(Der.SET, Der.sequence(san)))
                 extensionRequest
             }

@@ -61,6 +61,9 @@
       <li>Unrelated certificates in one file, such as a CA bundle, are shown as independent cards. Arrows and the Issuer Certificate title appear only where one certificate signed another.</li>
       <li>Settings | Tools | CertView X.509 | Certificate Radar names the expiry warning threshold (1–3650 days, 30 by default). Applying a new value refreshes an existing Radar report.</li>
       <li>The rating notification can appear after three days of use over at least one week, instead of five days over two weeks. It still appears at most twice and never in the first session. Later and Don't ask again work as before.</li>
+      <li>Generated self-signed certificates and CSRs write IP addresses as IP entries in the Subject Alternative Name, so clients accept <code>https://127.0.0.1</code>. IPv6 addresses are accepted too.</li>
+      <li>Importing a private key into a keystore checks that it belongs to the certificate instead of comparing only the algorithm.</li>
+      <li>cert-manager 1.22 is supported, including ML-DSA keys, and Remote Hosts Radar shows <code>untrusted</code> for a complete chain that ends in a root neither the JDK nor the IDE trusts.</li>
     </ul>
     <p><b>1.9.9</b></p>
     <ul>

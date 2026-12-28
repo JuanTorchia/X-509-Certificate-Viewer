@@ -167,7 +167,7 @@ class ManageKeystoreAction : DumbAwareAction() {
     private fun generate(project: Project, file: VirtualFile, manager: KeystoreManager, storePassword: CharArray, csr: Boolean) {
         val alias = input(project, "Alias", if (csr) "request" else "server") ?: return
         val commonName = input(project, "Common name", "localhost") ?: return
-        val dns = input(project, "DNS names (comma separated)", commonName)?.split(',')?.map(String::trim)?.filter(String::isNotEmpty) ?: return
+        val dns = input(project, "DNS names and IP addresses (comma separated)", commonName)?.split(',')?.map(String::trim)?.filter(String::isNotEmpty) ?: return
         val choiceLabel = choose(project, "Key algorithm", KeyChoice.entries.map { it.label }) ?: return
         val choice = KeyChoice.entries.first { it.label == choiceLabel }
         withPassword(project, "Entry password") { entryPassword ->

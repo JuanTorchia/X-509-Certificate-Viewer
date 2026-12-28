@@ -47,7 +47,8 @@ object SelfSignedCertificates {
     private val UTC_TIME = DateTimeFormatter.ofPattern("yyMMddHHmmss'Z'").withZone(ZoneOffset.UTC)
     private val GENERALIZED_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss'Z'").withZone(ZoneOffset.UTC)
 
-    fun isValidDnsName(name: String): Boolean = name.length <= 253 && DNS_NAME.matches(name)
+    /** A mistyped IPv4 address such as 10.0.0.256 is not accepted as a DNS name. */
+    fun isValidDnsName(name: String): Boolean = name.length <= 253 && DNS_NAME.matches(name) && !IPV4.matches(name)
 
     sealed interface GeneralName {
         val value: String
@@ -59,27 +60,34 @@ object SelfSignedCertificates {
         .map(String::trim)
         .filter(String::isNotEmpty)
         .distinctBy(String::lowercase)
-        .map { value ->
-            when {
-                IPV4.matches(value) && value.split('.').all { it.toIntOrNull() in 0..255 } -> GeneralName.Ip(value, value.split('.').map(String::toInt).map(Int::toByte).toByteArray())
-                value.contains(':') -> {
-                    val address = runCatching { InetAddress.getByName(value) }.getOrNull()
-                    require(address is Inet6Address) { "Invalid IP address: $value" }
-                    GeneralName.Ip(value, address.address)
-                }
-                else -> {
-                    require(isValidDnsName(value)) { "Invalid DNS name: $value" }
-                    GeneralName.Dns(value.lowercase())
-                }
-            }
-        }
+        .map(::parseGeneralName)
 
-    fun create(keyPair: KeyPair, choice: KeyChoice, commonName: String, dnsNames: List<String>, validityDays: Int, now: Instant = Instant.now()): X509Certificate {
-        require(dnsNames.all(::isValidDnsName)) { "Invalid DNS name" }
+    fun parseGeneralName(value: String): GeneralName = when {
+        IPV4.matches(value) && value.split('.').all { it.toIntOrNull() in 0..255 } -> GeneralName.Ip(value, value.split('.').map(String::toInt).map(Int::toByte).toByteArray())
+        value.contains(':') -> {
+            val address = runCatching { InetAddress.getByName(value) }.getOrNull()
+            require(address is Inet6Address && !value.contains('%')) { "Invalid IP address: $value" }
+            GeneralName.Ip(value, address.address)
+        }
+        else -> {
+            require(isValidDnsName(value)) { "Invalid DNS name: $value" }
+            GeneralName.Dns(value.lowercase())
+        }
+    }
+
+    fun subjectAltName(names: List<GeneralName>): ByteArray = extension("2.5.29.17", critical = false, Der.sequence(*names.map {
+        when (it) {
+            is GeneralName.Dns -> Der.tlv(Der.CONTEXT or 2, it.value.toByteArray(Charsets.US_ASCII))
+            is GeneralName.Ip -> Der.tlv(Der.CONTEXT or 7, it.bytes)
+        }
+    }.toTypedArray()))
+
+    fun create(keyPair: KeyPair, choice: KeyChoice, commonName: String, names: List<String>, validityDays: Int, now: Instant = Instant.now()): X509Certificate {
+        val generalNames = names.map(::parseGeneralName)
         val name = X500Principal("CN=${Rdn.escapeValue(commonName)}").encoded
         val spki = keyPair.public.encoded
         val notBefore = now.minus(Duration.ofMinutes(5))
-        return signedCertificate(name, name, spki, keyPair.private, choice, notBefore, now.plus(Duration.ofDays(validityDays.toLong())), leafExtensions(choice, dnsNames.map(GeneralName::Dns), spki, includeClientAuth = false))
+        return signedCertificate(name, name, spki, keyPair.private, choice, notBefore, now.plus(Duration.ofDays(validityDays.toLong())), leafExtensions(choice, generalNames, spki, includeClientAuth = false))
     }
 
     fun createCa(keyPair: KeyPair, commonName: String, now: Instant = Instant.now(), validityDays: Int = 3650): X509Certificate {
@@ -140,14 +148,7 @@ object SelfSignedCertificates {
                 Der.oid("1.3.6.1.5.5.7.3.1"),
                 Der.oid("1.3.6.1.5.5.7.3.2").takeIf { includeClientAuth },
             ).toTypedArray())),
-            names.takeIf { it.isNotEmpty() }?.let { values ->
-                extension("2.5.29.17", critical = false, Der.sequence(*values.map {
-                    when (it) {
-                        is GeneralName.Dns -> Der.tlv(Der.CONTEXT or 2, it.value.toByteArray(Charsets.US_ASCII))
-                        is GeneralName.Ip -> Der.tlv(Der.CONTEXT or 7, it.bytes)
-                    }
-                }.toTypedArray()))
-            },
+            names.takeIf { it.isNotEmpty() }?.let(::subjectAltName),
             extension("2.5.29.14", critical = false, Der.octetString(subjectKeyIdentifier(spki))),
         )
     }

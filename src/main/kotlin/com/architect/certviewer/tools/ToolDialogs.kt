@@ -48,8 +48,8 @@ class GenerateCertificateDialog(project: Project, private val directory: Virtual
 
     override fun createCenterPanel(): JComponent = FormBuilder.createFormBuilder()
         .addLabeledComponent("Common name (CN):", commonName)
-        .addLabeledComponent("DNS names:", dnsNames)
-        .addTooltip("Comma-separated, for example localhost, api.example.test, *.dev.example.test")
+        .addLabeledComponent("DNS names and IPs:", dnsNames)
+        .addTooltip("Comma-separated, for example localhost, api.example.test, *.dev.example.test, 127.0.0.1, ::1")
         .addLabeledComponent("Valid for (days):", validity)
         .addLabeledComponent("Key:", keyChoice)
         .addLabeledComponent("File name:", fileName)
@@ -62,8 +62,8 @@ class GenerateCertificateDialog(project: Project, private val directory: Virtual
 
     override fun doValidate(): ValidationInfo? {
         if (commonName.text.isBlank()) return ValidationInfo("Enter a common name", commonName)
-        val invalid = CertificateTools.dnsNames(dnsNames.text).firstOrNull { !SelfSignedCertificates.isValidDnsName(it) }
-        if (invalid != null) return ValidationInfo("\"$invalid\" is not a valid DNS name", dnsNames)
+        val invalid = CertificateTools.dnsNames(dnsNames.text).firstOrNull { runCatching { SelfSignedCertificates.parseGeneralName(it) }.isFailure }
+        if (invalid != null) return ValidationInfo("\"$invalid\" is not a valid DNS name or IP address", dnsNames)
         if (!FILE_NAME.matches(fileName.text.trim())) return ValidationInfo("Use letters, digits, dots, dashes and underscores", fileName)
         if (password.password.size < MIN_PASSWORD) return ValidationInfo("Use at least $MIN_PASSWORD characters: the PKCS#12 file holds the private key", password)
         if (!password.password.contentEquals(confirm.password)) return ValidationInfo("Passwords do not match", confirm)
