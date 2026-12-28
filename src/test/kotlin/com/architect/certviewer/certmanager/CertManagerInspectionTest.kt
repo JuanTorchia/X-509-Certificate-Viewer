@@ -14,7 +14,7 @@ class CertManagerInspectionTest : BasePlatformTestCase() {
     }
 
     fun testOfficialCertManagerTutorialExamplesHaveNoFindings() {
-        listOf("official-examples.yaml", "upstream-resources.yaml").forEach { fixture ->
+        listOf("official-examples.yaml", "upstream-resources.yaml", "post-quantum.yaml").forEach { fixture ->
             val text = requireNotNull(javaClass.getResourceAsStream("/cert-manager/$fixture"))
                 .readAllBytes()
                 .toString(StandardCharsets.UTF_8)
@@ -80,6 +80,34 @@ class CertManagerInspectionTest : BasePlatformTestCase() {
         assertTrue(messages.any { it.contains("api.example.test") })
     }
 
+    fun testMlDsaParameterSetIsCheckedAndUnknownAlgorithmsStillReported() {
+        listOf(44, 65, 87).forEach { size ->
+            assertEmpty("MLDSA $size", certificateMessages("  dnsNames: [a.example.com]\n  privateKey: { algorithm: MLDSA, size: $size }"))
+        }
+        assertEquals(
+            listOf("ML-DSA key size must be 44, 65, or 87 (the ML-DSA parameter set)."),
+            certificateMessages("  dnsNames: [a.example.com]\n  privateKey: { algorithm: MLDSA, size: 2048 }"),
+        )
+        assertEquals(
+            listOf("Private-key algorithm DSA is not supported by cert-manager."),
+            certificateMessages("  dnsNames: [a.example.com]\n  privateKey: { algorithm: DSA, size: 2048 }"),
+        )
+    }
+
+    fun testDuplicateDnsNamesAreReportedAsTheWebhookDoes() {
+        assertEquals(
+            listOf("dnsNames repeats a.example.com; cert-manager 1.22 and later reject duplicate names."),
+            certificateMessages("  dnsNames: [a.example.com, b.example.com, a.example.com]"),
+        )
+        assertEmpty(certificateMessages("  dnsNames: [a.example.com, A.example.com, '*.example.com']"))
+        assertEmpty(certificateMessages("  dnsNames:\n    - \"{{ .Values.host }}\"\n    - \"{{ .Values.host }}\""))
+    }
+
+    private fun certificateMessages(spec: String): List<String> {
+        myFixture.configureByText("certificate.yaml", "apiVersion: cert-manager.io/v1\nkind: Certificate\nmetadata: { name: api }\nspec:\n$spec\n")
+        return findings().mapNotNull(HighlightInfo::getDescription)
+    }
+
     fun testAcmeAndCaIssuerDiagnostics() {
         myFixture.configureByText(
             "issuers.yaml",
@@ -139,7 +167,7 @@ class CertManagerInspectionTest : BasePlatformTestCase() {
         val provider = CertManagerJsonSchemaProviderFactory().getProviders(project).single()
         val schemaFile = requireNotNull(provider.schemaFile)
         assertTrue(schemaFile.isValid)
-        assertTrue(String(schemaFile.contentsToByteArray()).contains("v1.21.3"))
+        assertTrue(String(schemaFile.contentsToByteArray()).contains("v1.22.0"))
 
         myFixture.configureByText(
             "certificate.yaml",

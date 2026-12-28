@@ -68,6 +68,26 @@ class TlsChainFetcherTest {
     }
 
     @Test
+    fun radarReportsAChainSentWithItsPrivateRootAsUntrusted() {
+        TlsServerFixture(leafKey, listOf(leaf, intermediate, root)).use { server ->
+            val entry = RemoteHostEntry(local(server.port), null, null, 1)
+            fun assess(source: TrustSource, now: Instant = Instant.now()) =
+                RemoteHostRules.assess(entry, TlsChainFetcher.fetch(entry.target, null, listOf(source)), now)
+
+            val untrusted = assess(TrustSource("JDK trust store", FetchedChains.jdkTrustManager()))
+            assertEquals(listOf("untrusted"), untrusted.statuses)
+            assertEquals(3, untrusted.urgency)
+            assertEquals(listOf("OK"), assess(TrustSource("test root", TlsServerFixture.trusting(root))).statuses)
+            assertEquals(listOf("expired"), assess(TrustSource("JDK trust store", FetchedChains.jdkTrustManager()), Instant.now().plus(Duration.ofDays(400))).statuses)
+        }
+        TlsServerFixture(leafKey, listOf(leaf, intermediate)).use { server ->
+            val entry = RemoteHostEntry(local(server.port), null, null, 1)
+            val chain = TlsChainFetcher.fetch(entry.target, null, listOf(TrustSource("JDK trust store", FetchedChains.jdkTrustManager())))
+            assertEquals(listOf("incomplete chain"), RemoteHostRules.assess(entry, chain).statuses)
+        }
+    }
+
+    @Test
     fun sendsTheGivenServerNameAndChecksTheHostnameAgainstIt() {
         TlsServerFixture(leafKey, listOf(leaf, intermediate)).use { server ->
             val matching = TlsChainFetcher.fetch(local(server.port), "api.example.test", emptyList())
