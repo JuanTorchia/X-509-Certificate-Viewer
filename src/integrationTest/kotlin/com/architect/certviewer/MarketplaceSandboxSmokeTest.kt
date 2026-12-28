@@ -7,6 +7,7 @@ import com.intellij.driver.sdk.singleProject
 import com.intellij.driver.model.LockSemantics
 import com.intellij.driver.model.OnDispatcher
 import com.intellij.ide.starter.driver.engine.runIdeWithDriver
+import com.intellij.ide.starter.ide.IDETestContext
 import com.intellij.ide.starter.ide.IdeProductProvider
 import com.intellij.ide.starter.models.TestCase
 import com.intellij.ide.starter.plugins.PluginConfigurator
@@ -49,6 +50,7 @@ class MarketplaceSandboxSmokeTest {
                 projectInfo = LocalProjectInfo(projectDir),
             ).withVersion("2026.1.3"),
         ).apply {
+            keepTrialTabClosed()
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
         }.runIdeWithDriver(configure = {
             withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
@@ -104,6 +106,7 @@ class MarketplaceSandboxSmokeTest {
                 projectInfo = LocalProjectInfo(projectDir),
             ).withVersion("2026.1.3"),
         ).apply {
+            keepTrialTabClosed()
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
         }.runIdeWithDriver(configure = {
             withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
@@ -146,6 +149,7 @@ class MarketplaceSandboxSmokeTest {
                 projectInfo = LocalProjectInfo(projectDir),
             ).withVersion("2026.1.3"),
         ).apply {
+            keepTrialTabClosed()
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
         }.runIdeWithDriver(configure = {
             withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
@@ -213,6 +217,7 @@ class MarketplaceSandboxSmokeTest {
                 projectInfo = LocalProjectInfo(projectDir),
             ).withVersion("2026.1.3"),
         ).apply {
+            keepTrialTabClosed()
             PluginConfigurator(this).installPluginFromPath(Path.of(pluginPath))
         }.runIdeWithDriver(configure = {
             withVMOptions { addSystemProperty("ide.browser.jcef.sandbox.enable", false) }
@@ -239,6 +244,7 @@ class MarketplaceSandboxSmokeTest {
                 projectInfo = LocalProjectInfo(projectDir),
             ).withVersion("2026.1.3"),
         ).apply {
+            keepTrialTabClosed()
             PluginConfigurator(this)
                 .installPluginFromPath(Path.of(pluginPath))
                 .disablePlugins("org.jetbrains.plugins.terminal")
@@ -263,6 +269,23 @@ class MarketplaceSandboxSmokeTest {
             uiRobot.x { byVisibleText("Certificate Analysis") }
             uiRobot.x { byVisibleText("CN=Test Certificate,O=Certificate Viewer,C=US") }
         }
+    }
+
+    // A fresh IntelliJ IDEA profile starts a trial and opens a "Trial" editor tab at an unpredictable moment, hiding
+    // the certificate viewer between two lookups. The IDE opens it once per version, so mark it as already shown.
+    private fun IDETestContext.keepTrialTabClosed() {
+        val ideVersion = testCase.ideInfo.version.split('.').take(2).joinToString(".")
+        paths.configDir.resolve("options").createDirectories().resolve("other.xml").writeText(
+            """
+            <application>
+              <component name="PropertyService"><![CDATA[{
+              "keyToStringList": {
+                "trial.active.editor.tab.shown.versions": ["IU-$ideVersion"]
+              }
+            }]]></component>
+            </application>
+            """.trimIndent(),
+        )
     }
 
     private fun waitUntil(timeoutMillis: Long, what: String, condition: () -> Boolean) {
