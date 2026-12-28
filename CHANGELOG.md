@@ -27,6 +27,12 @@
   Windows PowerShell 5.1, open in the viewer. Certificate Radar and the bundle
   review read them too.
 
+- A file with unrelated certificates, such as a CA bundle, no longer looks like
+  one chain. The viewer joins two cards with an arrow only when the second
+  certificate signed the first. **Issuer Certificate** is used only for a
+  certificate that signed another one in the file, and unrelated certificates
+  are titled **Certificate**.
+
 ### Documentation
 
 - The Marketplace description and screenshots show how a PEM chain opens: one
