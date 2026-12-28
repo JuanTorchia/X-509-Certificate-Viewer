@@ -1,5 +1,6 @@
 package com.architect.certviewer.keystore
 
+import com.architect.certviewer.TestPki
 import com.architect.certviewer.tools.KeyChoice
 import com.architect.certviewer.tools.SelfSignedCertificates
 import org.junit.Assert.assertArrayEquals
@@ -7,8 +8,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.Paths
+import java.security.KeyStore
 import javax.security.auth.x500.X500Principal
 
 class KeystoreManagerTest {
@@ -32,6 +36,27 @@ class KeystoreManagerTest {
         val p12 = reopened.convert("PKCS12", mapOf("server" to "new-entry".toCharArray()), password)
         assertEquals(2, KeystoreManager.open(p12.bytes(password), password, "PKCS12").entries().size)
         assertArrayEquals(certificate.encoded, reopened.certificate("server").encoded)
+    }
+
+    @Test
+    fun `rewriting and converting keeps trust entries chains and alias lookup`() {
+        val rootKey = TestPki.rsa(2048)
+        val root = TestPki.certificate("Manager Root", key = rootKey, ca = true)
+        val leaf = TestPki.certificate("manager.example", issuerCn = "Manager Root", issuerKey = rootKey, serial = 2)
+        val source = KeyStore.getInstance("PKCS12").apply {
+            load(null, null)
+            setKeyEntry("My Server", TestPki.rsaKey.private, password, arrayOf(leaf, root))
+            setCertificateEntry("Corp CA", root)
+        }
+        val original = ByteArrayOutputStream().also { source.store(it, password) }.toByteArray()
+
+        val manager = KeystoreManager.open(original, password, "PKCS12")
+        listOf("PKCS12" to manager, "JKS" to manager.convert("JKS", mapOf("my server" to password), password)).forEach { (type, rewritten) ->
+            val store = KeyStore.getInstance(type).apply { load(ByteArrayInputStream(rewritten.bytes(password)), password) }
+            assertEquals(type, 2, store.size())
+            assertTrue(type, store.isCertificateEntry("Corp CA"))
+            assertEquals(type, listOf(leaf, root), store.getCertificateChain("My Server").toList())
+        }
     }
 
     @Test
