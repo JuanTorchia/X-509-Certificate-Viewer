@@ -29,6 +29,8 @@
 
 ### Documentation
 
+- The Marketplace description and screenshots show how a PEM chain opens: one
+  card per certificate.
 - Document the Monday stable-release limit, the same-commit 72-hour promotion
   window, the opt-in EAP role, and the repository evidence used to review a
   candidate.

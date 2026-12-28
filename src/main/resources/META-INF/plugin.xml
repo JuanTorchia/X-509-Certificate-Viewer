@@ -22,6 +22,7 @@
       <li>A validity banner on every file: expired, expiring within the configured threshold (30 days by default), or valid with the earliest expiry date.</li>
       <li>Compare probable public TLS certificate validity with the CA/B Forum SC-081 schedule (398, 200, 100 and 47 days), show a renew-before date, and flag lifetime or automation issues in Certificate Radar and cert-manager resources.</li>
       <li>Open PEM, DER, CRT, CER, P7B and P7C certificate files, CSRs and CRLs in a dedicated viewer, with an ASN.1 structure view.</li>
+      <li>Read every certificate in a PEM chain on one page: leaf, intermediates and root each get their own card, in file order, with all their fields and validity.</li>
       <li>Inspect PKCS#12, JKS, and JCEKS keystores with password prompts when required; legacy PKCS#12 files show RC2-40, 3DES and SHA-1 MAC algorithms plus OpenSSL 3 migration commands.</li>
       <li>Keep supported local inputs inside the IDE instead of temporary OpenSSL or keytool dumps.</li>
       <li>Certificate Radar tool window: scans the project for expired and expiring certificates, weak keys, self-signed certificates and chains in the wrong order, when the project opens and on demand. Its expiry warning threshold is configurable from 1 to 3650 days (30 by default), including 60- and 90-day change windows.</li>

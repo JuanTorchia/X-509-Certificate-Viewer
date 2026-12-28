@@ -116,6 +116,10 @@ A PEM certificate opened in the CertView X.509 editor tab:
 
 ![PEM certificate in the CertView X.509 editor](docs/assets/marketplace/certificate-viewer.png)
 
+A PEM file with a leaf, an intermediate and a root, each in its own card:
+
+![PEM chain in the CertView X.509 editor](docs/assets/marketplace/pem-chain-viewer.png)
+
 A password-protected PKCS#12 keystore showing the leaf and issuer certificates:
 
 ![PKCS#12 keystore in the CertView X.509 editor](docs/assets/marketplace/pkcs12-keystore-viewer.png)
