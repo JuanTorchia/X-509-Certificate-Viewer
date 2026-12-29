@@ -16,6 +16,13 @@
 
 ### Fixed
 
+- **Check Revocation** gets OCSP answers from DigiCert, Amazon, GoDaddy,
+  Microsoft and Sectigo. They reject or ignore the SHA-256 certificate ID that
+  CertView sent, so the check depended on the CRL. Requests now use a SHA-1
+  certificate ID and are repeated with SHA-256 when a responder rejects it.
+  GoDaddy certificates are no longer reported as unknown: its servers answered
+  404 to the HTTP/2 upgrade that CertView requested, for OCSP and for the CRL.
+
 - **Generate Self-Signed Certificate** and the keystore manager's certificate
   and CSR generation write IP addresses as IP entries in the Subject
   Alternative Name. They were written as DNS names, so clients connecting to

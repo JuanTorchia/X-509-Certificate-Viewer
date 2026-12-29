@@ -39,7 +39,9 @@ data class RevocationResult(val status: RevocationStatus, val method: Revocation
 object RevocationChecker {
     private data class Cached(val expires: Instant, val result: RevocationResult)
     private val cache = ConcurrentHashMap<String, Cached>()
-    private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(7)).followRedirects(HttpClient.Redirect.NORMAL).build()
+    // Over plain HTTP the default client asks to upgrade to HTTP/2, and GoDaddy answers that with 404.
+    private val client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(7)).followRedirects(HttpClient.Redirect.NORMAL).build()
+    private val SHA256_CERT_ID = AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256, DERNull.INSTANCE)
     private const val MAX_RESPONSE_BYTES = 10 * 1024 * 1024
     const val SHORT_LIVED_EXEMPT = "Short-lived certificate: the CA/Browser Forum Baseline Requirements exempt it from OCSP and CRL publication; it expires before a revocation would matter."
 
@@ -86,15 +88,32 @@ object RevocationChecker {
     private fun attempt(method: RevocationMethod, url: String, check: () -> RevocationResult): RevocationResult =
         runCatching(check).getOrElse { error -> result(RevocationStatus.UNKNOWN, method, error.message ?: error.javaClass.simpleName, url) }
 
-    private fun checkOcsp(certificate: X509Certificate, issuer: X509Certificate, url: String): RevocationResult {
-        val digest = JcaDigestCalculatorProviderBuilder().build().get(AlgorithmIdentifier(NISTObjectIdentifiers.id_sha256, DERNull.INSTANCE))
+    /** The responder answered without a status for the certificate, so another request may still get one. */
+    private class RequestRejected(message: String) : IllegalStateException(message)
+
+    /**
+     * The CertID hash only identifies the issuer; the response signature authenticates the answer. Most public
+     * responders index certificates by SHA-1 and reject SHA-256 (RFC 9919), which is kept for those that dropped SHA-1.
+     */
+    private fun checkOcsp(certificate: X509Certificate, issuer: X509Certificate, url: String): RevocationResult = try {
+        requestOcsp(certificate, issuer, url, CertificateID.HASH_SHA1)
+    } catch (rejection: RequestRejected) {
+        try {
+            requestOcsp(certificate, issuer, url, SHA256_CERT_ID)
+        } catch (_: RequestRejected) {
+            throw rejection
+        }
+    }
+
+    private fun requestOcsp(certificate: X509Certificate, issuer: X509Certificate, url: String, hash: AlgorithmIdentifier): RevocationResult {
+        val digest = JcaDigestCalculatorProviderBuilder().build().get(hash)
         val id = CertificateID(digest, JcaX509CertificateHolder(issuer), certificate.serialNumber)
         val requestBytes = OCSPReqBuilder().addRequest(id).build().encoded
         val responseBytes = request(url, "application/ocsp-request", "application/ocsp-response", requestBytes)
         val response = OCSPResp(responseBytes)
-        require(response.status == OCSPRespBuilder.SUCCESSFUL) { "OCSP responder returned status ${response.status}." }
+        if (response.status != OCSPRespBuilder.SUCCESSFUL) throw RequestRejected("OCSP responder returned status ${response.status}.")
         val basic = response.responseObject as? BasicOCSPResp ?: error("OCSP response is not a BasicOCSPResponse.")
-        val single = basic.responses.firstOrNull { it.certID == id } ?: error("OCSP response does not contain the requested certificate ID.")
+        val single = basic.responses.firstOrNull { it.certID == id } ?: throw RequestRejected("OCSP response does not contain the requested certificate ID.")
         val now = Instant.now()
         require(!basic.producedAt.toInstant().isAfter(now.plusSeconds(300))) { "OCSP producedAt is in the future." }
         require(!single.thisUpdate.toInstant().isAfter(now.plusSeconds(300))) { "OCSP thisUpdate is in the future." }
@@ -132,6 +151,7 @@ object RevocationChecker {
         val builder = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(7)).header("Accept", accept)
         val request = if (body == null) builder.GET().build() else builder.header("Content-Type", requireNotNull(contentType)).POST(HttpRequest.BodyPublishers.ofByteArray(body)).build()
         val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        if (response.statusCode() in 400..499) throw RequestRejected("Revocation endpoint returned HTTP ${response.statusCode()}.")
         require(response.statusCode() == 200) { "Revocation endpoint returned HTTP ${response.statusCode()}." }
         val bytes = response.body().use { it.readNBytes(MAX_RESPONSE_BYTES + 1) }
         require(bytes.size <= MAX_RESPONSE_BYTES) { "Revocation response exceeds 10 MiB." }
