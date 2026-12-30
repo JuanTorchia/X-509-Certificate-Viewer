@@ -23,6 +23,14 @@
   GoDaddy certificates are no longer reported as unknown: its servers answered
   404 to the HTTP/2 upgrade that CertView requested, for OCSP and for the CRL.
 
+- A keystore without certificates opens with its password. For a PKCS#12 made
+  with `openssl pkcs12 -export -nokeys`, one that holds only secret keys, or an
+  empty JKS, CertView reported "Wrong password or invalid Keystore" and forgot
+  the remembered password. It now says that Java finds no certificates in the
+  file and how to create a PKCS#12 truststore that Java reads. Certificate Radar
+  no longer reports these files as password protected when their password is
+  remembered.
+
 - **Generate Self-Signed Certificate** and the keystore manager's certificate
   and CSR generation write IP addresses as IP entries in the Subject
   Alternative Name. They were written as DNS names, so clients connecting to
