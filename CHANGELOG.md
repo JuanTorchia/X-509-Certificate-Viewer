@@ -13,6 +13,7 @@
   week, instead of five days over two weeks. It still appears at most twice and
   never in the first session, and Later still waits 30 days. Anyone who already
   chose Rate, Star on GitHub or Don't ask again is not asked again.
+- New plugin icon, part of the shared GMM icon set.
 
 ### Fixed
 
