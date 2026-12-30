@@ -218,11 +218,14 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
                 certs,
                 onForgetPassword = if (remembered) ::forgetPassword else null,
                 keystoreAlgorithms = algorithms,
+                emptyKeystore = certs.isEmpty(),
                 revocation = revocation,
-                onCheckRevocation = {
-                    ApplicationManager.getApplication().executeOnPooledThread {
-                        val results = RevocationChecker.checkChain(certs)
-                        ApplicationManager.getApplication().invokeLater { if (!disposed) show(results) }
+                onCheckRevocation = if (certs.isEmpty()) null else {
+                    {
+                        ApplicationManager.getApplication().executeOnPooledThread {
+                            val results = RevocationChecker.checkChain(certs)
+                            ApplicationManager.getApplication().invokeLater { if (!disposed) show(results) }
+                        }
                     }
                 },
             )

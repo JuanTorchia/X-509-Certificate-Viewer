@@ -55,7 +55,9 @@ object CertificateSources {
         val content = file.contentsToByteArray()
         if (type != null) {
             return when (val result = KeystoreOpener.open(file, content, type)) {
-                is KeystoreResult.Opened -> LoadResult.Loaded(result.certificates)
+                is KeystoreResult.Opened ->
+                    if (result.certificates.isEmpty()) LoadResult.Failed("${file.name} opened, but Java finds no certificates in it.")
+                    else LoadResult.Loaded(result.certificates)
                 KeystoreResult.Cancelled -> LoadResult.Failed("Cancelled.")
                 KeystoreResult.WrongPassword -> LoadResult.Failed("Wrong password or invalid $type keystore.")
                 is KeystoreResult.UnsupportedMac -> LoadResult.Failed("Unsupported $type MAC, the password could not be checked: ${result.reason}.")

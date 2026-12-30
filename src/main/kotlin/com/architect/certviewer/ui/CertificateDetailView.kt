@@ -121,6 +121,7 @@ class CertificateDetailView {
         connection: FetchedChain? = null,
         onSavePem: (() -> Unit)? = null,
         keystoreAlgorithms: Pkcs12Algorithms? = null,
+        emptyKeystore: Boolean = false,
         revocation: List<RevocationResult>? = null,
         onCheckRevocation: (() -> Unit)? = null,
     ) {
@@ -130,6 +131,7 @@ class CertificateDetailView {
         if (bundleFindings.isNotEmpty()) banners += { createBundleReviewBanner(bundleFindings, onReorderChain) }
         val p256 = ChromeP256.dependencies(certs)
         if (p256.isNotEmpty()) banners += { createP256Banner(certs, p256) }
+        if (emptyKeystore) banners += { createEmptyKeystoreBanner(isPkcs12 = keystoreAlgorithms != null) }
         if (onForgetPassword != null) {
             banners += {
                 linkRow("The keystore password is remembered in the IDE password safe.", "Forget password", onForgetPassword)
@@ -240,6 +242,17 @@ class CertificateDetailView {
         row.add(JBLabel(text, AllIcons.General.Information, SwingConstants.LEADING), BorderLayout.CENTER)
         row.add(ActionLink(link) { action() }, BorderLayout.EAST)
         return bannerOf(JBColor(Color(240, 244, 250), Color(45, 50, 58)), row)
+    }
+
+    private fun createEmptyKeystoreBanner(isPkcs12: Boolean): JPanel {
+        val rows = JPanel(VerticalLayout(6)).apply { isOpaque = false }
+        rows.add(JBLabel("<html>$EMPTY_KEYSTORE</html>", AllIcons.General.Warning, SwingConstants.LEADING).apply { setAllowAutoWrapping(true) })
+        if (isPkcs12) {
+            rows.add(JBLabel("<html>$UNMARKED_CERTIFICATES</html>").apply { setAllowAutoWrapping(true) })
+            rows.add(createCopyableLabel("openssl pkcs12 -export -nokeys -jdktrust anyExtendedKeyUsage -in ca.pem -out truststore.p12"))
+            rows.add(createCopyableLabel("keytool -importcert -alias ca -file ca.pem -keystore truststore.p12 -storetype PKCS12"))
+        }
+        return bannerOf(JBColor(Color(255, 248, 230), Color(58, 52, 38)), rows)
     }
 
     private fun createPkcs12Banner(algorithms: Pkcs12Algorithms): JPanel {
@@ -643,5 +656,10 @@ class CertificateDetailView {
         const val SHOW_ASN1 = "Show ASN.1 structure"
         const val HIDE_ASN1 = "Hide ASN.1 structure"
         const val MAX_REVOKED_ROWS = 50
+        const val EMPTY_KEYSTORE =
+            "The keystore opened, but Java finds no certificates in it. Java trusts no certificate when it uses this file as a truststore."
+        const val UNMARKED_CERTIFICATES =
+            "If it was made with <code>openssl pkcs12 -export -nokeys</code>, Java ignores its certificates because they are not marked as trusted. " +
+                "Create it again with one of these commands (<code>-jdktrust</code> needs OpenSSL 3.2 or later):"
     }
 }
