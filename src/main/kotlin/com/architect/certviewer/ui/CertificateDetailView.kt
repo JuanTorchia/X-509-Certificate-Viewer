@@ -54,6 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.LayoutFocusTraversalPolicy
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.SwingConstants
@@ -62,6 +63,9 @@ import javax.swing.JProgressBar
 class CertificateDetailView {
     val content: JPanel = JPanel(BorderLayout())
     private val scrollContent = JPanel(BorderLayout())
+
+    /** Takes the focus when the editor opens. It must be inside [content]: Tab from [content] itself leaves its focus cycle. */
+    val focusTarget = JBScrollPane(scrollContent)
     private val statusLabel = JBLabel("No certificate loaded").apply {
         font = font.deriveFont(Font.BOLD, 18f)
         foreground = UIUtil.getLabelForeground()
@@ -72,7 +76,7 @@ class CertificateDetailView {
         content.border = JBUI.Borders.empty(20)
         content.background = UIUtil.getPanelBackground()
         
-        val scrollPane = JBScrollPane(scrollContent).apply {
+        focusTarget.apply {
             border = JBUI.Borders.empty()
             viewport.background = UIUtil.getPanelBackground()
         }
@@ -80,8 +84,13 @@ class CertificateDetailView {
         scrollContent.background = UIUtil.getPanelBackground()
         scrollContent.border = JBUI.Borders.emptyRight(10)
         
-        content.add(scrollPane, BorderLayout.CENTER)
+        content.add(focusTarget, BorderLayout.CENTER)
         content.add(createFooter(), BorderLayout.SOUTH)
+
+        // The IDE's editor panel answers every Tab with the editor's preferred component, so without its own
+        // focus cycle no link in the viewer can be reached with the keyboard.
+        content.isFocusCycleRoot = true
+        content.focusTraversalPolicy = LayoutFocusTraversalPolicy()
     }
 
     // Outside the scroll pane, so it stays in place while a file loads and when it cannot be read.

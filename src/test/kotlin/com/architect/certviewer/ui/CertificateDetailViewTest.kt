@@ -67,6 +67,15 @@ class CertificateDetailViewTest : BasePlatformTestCase() {
         }
     }
 
+    // EditorCompositePanel, the parent of every file editor in the IDE, sends each Tab to the preferred component.
+    fun testTabStaysInTheViewerInsteadOfFollowingTheEditorPanel() {
+        val view = CertificateDetailView()
+
+        assertTrue(view.content.isFocusCycleRoot)
+        assertTrue(view.content.isFocusTraversalPolicySet)
+        (footerLinks(view) + view.focusTarget).forEach { assertSame(view.content, it.focusCycleRootAncestor) }
+    }
+
     private fun footerLinks(view: CertificateDetailView): List<ActionLink> {
         val links = UIUtil.findComponentsOfType(view.content, ActionLink::class.java).filter { it.text in FOOTER_LINKS }
         assertEquals(FOOTER_LINKS, links.map { it.text })
