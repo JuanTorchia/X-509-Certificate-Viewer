@@ -94,6 +94,7 @@ class RatingPrompt : SimplePersistentStateComponent<RatingPromptState>(RatingPro
     companion object {
         const val NOTIFICATION_GROUP = "CertView X.509"
         const val REPO_URL = "https://github.com/JuanTorchia/X-509-Certificate-Viewer"
+        const val NEW_ISSUE_URL = "$REPO_URL/issues/new/choose"
         const val REVIEW_URL = "https://plugins.jetbrains.com/plugin/30727-x-509-certificate-viewer/reviews"
 
         fun getInstance(): RatingPrompt = service()

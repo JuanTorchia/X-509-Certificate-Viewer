@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- The certificate viewer has **Report a problem** and **Star on GitHub** links
+  at the bottom. They open the issue form and the repository in the browser, and
+  are also there when a file cannot be read.
+
 ### Changed
 
 - **Settings | Tools | CertView X.509 | Certificate Radar** now names the
