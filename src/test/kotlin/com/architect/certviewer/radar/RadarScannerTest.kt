@@ -44,6 +44,16 @@ class RadarScannerTest : BasePlatformTestCase() {
         }
     }
 
+    fun testScansTruststoresWithoutATypedExtension() {
+        val certificate = TestPki.certificate("radar.example.test", ca = true)
+        for (name in listOf("cacerts", "client.truststore", ".keystore")) binaryFile(name, keystore(certificate))
+
+        val report = RadarScanner(project, 30, emptyList()).scan(EmptyProgressIndicator())
+
+        assertEquals(setOf("cacerts", "client.truststore", ".keystore"), report.findings.map { it.file.name }.toSet())
+        assertTrue(report.findings.all { it.issue.kind == RadarKind.LOCKED_KEYSTORE })
+    }
+
     fun testReportCountsUseTheSelectedThreshold() {
         val later = TestPki.certificate(
             "later.example.test",

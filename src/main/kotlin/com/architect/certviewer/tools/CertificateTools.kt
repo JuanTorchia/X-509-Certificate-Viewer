@@ -1,10 +1,10 @@
 package com.architect.certviewer.tools
 
-import com.architect.certviewer.ViewerEditorProvider
 import com.architect.certviewer.X509ParserService
 import com.architect.certviewer.model.CertificateDocument
 import com.architect.certviewer.model.CertificateDocuments
 import com.architect.certviewer.model.CertificateFields
+import com.architect.certviewer.settings.KeystoreFiles
 import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystoreResult
 import com.intellij.openapi.progress.ProgressManager
@@ -43,16 +43,14 @@ sealed interface LoadResult {
 
 /** Reads the certificates of a file for a tool, asking for a keystore password when needed, under a modal progress. */
 object CertificateSources {
-    fun isKeystore(file: VirtualFile): Boolean = file.extension?.lowercase() in ViewerEditorProvider.KEYSTORE_TYPES
-
     fun load(project: Project, file: VirtualFile): LoadResult =
         ProgressManager.getInstance().runProcessWithProgressSynchronously<LoadResult, Exception>({ read(file) }, "Reading ${file.name}", true, project)
 
     private fun read(file: VirtualFile): LoadResult {
-        val type = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()]
-        val limit = if (type != null) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.MAX_CERTIFICATE_BYTES
+        val limit = if (KeystoreFiles.isKeystore(file)) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.MAX_CERTIFICATE_BYTES
         if (file.length > limit) return LoadResult.Failed("${file.name} is larger than ${X509ParserService.formatBytes(limit.toLong())}.")
         val content = file.contentsToByteArray()
+        val type = KeystoreFiles.type(file, content)
         if (type != null) {
             return when (val result = KeystoreOpener.open(file, content, type)) {
                 is KeystoreResult.Opened ->

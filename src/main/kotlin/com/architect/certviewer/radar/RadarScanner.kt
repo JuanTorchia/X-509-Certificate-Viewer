@@ -8,6 +8,7 @@ import com.architect.certviewer.model.Validity
 import com.architect.certviewer.revocation.RevocationChecker
 import com.architect.certviewer.revocation.RevocationMethod
 import com.architect.certviewer.revocation.RevocationStatus
+import com.architect.certviewer.settings.KeystoreFiles
 import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystoreResult
 import com.intellij.openapi.application.ReadAction
@@ -76,6 +77,7 @@ class RadarScanner(
         val scope = GlobalSearchScope.projectScope(project)
         val files = ViewerEditorProvider.VIEWER_EXTENSIONS
             .flatMap { FilenameIndex.getAllFilesByExt(project, it, scope) }
+            .plus(KeystoreFiles.NAMES.flatMap { FilenameIndex.getVirtualFilesByName(it, scope) })
             .filter { !it.isDirectory && !isExcluded(it) }
             .distinct()
             .sortedBy { it.path }
@@ -88,7 +90,7 @@ class RadarScanner(
         } catch (e: Exception) {
             return emptyList()
         }
-        val keystoreType = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()]
+        val keystoreType = KeystoreFiles.type(file, content)
         if (keystoreType != null) {
             val certificates = (KeystoreOpener.open(file, content, keystoreType, prompt = false) as? KeystoreResult.Opened)?.certificates
                 ?: return listOf(RadarIssue(RadarKind.LOCKED_KEYSTORE, "", "Password protected: open it and tick Remember password to include it in the Radar"))

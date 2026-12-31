@@ -16,6 +16,16 @@
 
 ### Fixed
 
+- Subject alternative names show every entry in readable form. A smart card UPN
+  or other `otherName` appeared as `[B@1a2b3c`, and a certificate request left
+  out the `otherName` and registered ID. They now read `otherName: UPN
+  (1.3.6.1.4.1.311.20.2.3): user@corp.example`, `DirName: CN=Name,O=Example` and
+  `RID: 1.2.3.4`. A value CertView cannot decode is shown as DER.
+- The JDK `cacerts` and `.truststore` and `.keystore` files open in the viewer,
+  as JKS, JCEKS or PKCS#12 according to their content. Convert to PEM, Compare
+  Certificates and Certificate Radar read them too. CertView did not recognise
+  them.
+
 - **Check Revocation** gets OCSP answers from DigiCert, Amazon, GoDaddy,
   Microsoft and Sectigo. They reject or ignore the SHA-256 certificate ID that
   CertView sent, so the check depended on the CRL. Requests now use a SHA-1

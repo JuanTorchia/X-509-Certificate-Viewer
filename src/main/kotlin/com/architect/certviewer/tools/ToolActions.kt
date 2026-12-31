@@ -2,7 +2,9 @@ package com.architect.certviewer.tools
 
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.architect.certviewer.X509ParserService
 import com.architect.certviewer.rating.RatingPrompt
+import com.architect.certviewer.settings.KeystoreFiles
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
@@ -36,7 +38,7 @@ internal fun writeBeside(project: Project, directory: VirtualFile, baseName: Str
 class ConvertToPemAction : DumbAwareAction() {
     override fun update(e: AnActionEvent) {
         val file = e.getData(CommonDataKeys.VIRTUAL_FILE)
-        e.presentation.isEnabled = e.project != null && file != null && !file.isDirectory && file.extension?.lowercase() in CONVERTIBLE
+        e.presentation.isEnabled = e.project != null && file != null && !file.isDirectory && (file.extension?.lowercase() in CONVERTIBLE || KeystoreFiles.isKeystore(file))
     }
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
@@ -44,14 +46,15 @@ class ConvertToPemAction : DumbAwareAction() {
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
         val file = e.getData(CommonDataKeys.VIRTUAL_FILE) ?: return
-        if (!CertificateSources.isKeystore(file) && file.inputStream.use { it.read() } != 0x30) {
+        // An oversized file is reported by the loader below.
+        if (file.length <= X509ParserService.MAX_KEYSTORE_BYTES && isPemText(file)) {
             Messages.showInfoMessage(project, "${file.name} is already PEM text.", TITLE)
             return
         }
         when (val result = CertificateSources.load(project, file)) {
             is LoadResult.Failed -> Messages.showErrorDialog(project, result.message, TITLE)
             is LoadResult.Loaded -> {
-                val pem = writeBeside(project, file.parent, file.nameWithoutExtension, "pem", CertificateTools.toPem(result.certificates).toByteArray())
+                val pem = writeBeside(project, file.parent, file.nameWithoutExtension.ifEmpty { file.name }, "pem", CertificateTools.toPem(result.certificates).toByteArray())
                 OpenFileDescriptor(project, pem).navigate(true)
                 val count = result.certificates.size
                 notify(project, "Wrote $count ${if (count == 1) "certificate" else "certificates"} to ${pem.name}. Private keys are never exported.")
@@ -59,8 +62,13 @@ class ConvertToPemAction : DumbAwareAction() {
         }
     }
 
+    private fun isPemText(file: VirtualFile): Boolean {
+        val content = file.contentsToByteArray()
+        return KeystoreFiles.type(file, content) == null && content.firstOrNull() != 0x30.toByte()
+    }
+
     private companion object {
-        val CONVERTIBLE = setOf("der", "crt", "cer", "cert", "p7b", "p7c", "p12", "pfx", "jks", "jceks")
+        val CONVERTIBLE = setOf("der", "crt", "cer", "cert", "p7b", "p7c")
     }
 }
 

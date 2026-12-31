@@ -3,7 +3,6 @@ package com.architect.certviewer.model
 import com.architect.certviewer.asn1.Der
 import com.architect.certviewer.asn1.DerElement
 import com.architect.certviewer.asn1.Oids
-import java.net.InetAddress
 import java.security.PublicKey
 import java.security.Signature
 import javax.security.auth.x500.X500Principal
@@ -63,19 +62,6 @@ object CertificateRequests {
             .flatMap { it.children() }
         val san = extensions.firstOrNull { it.children().first().oid() == Oids.SUBJECT_ALT_NAME } ?: return emptyList()
         val value = san.children().last()
-        return Der.parse(value.content).children().mapNotNull(::generalName)
-    }
-
-    private fun generalName(name: DerElement): String? {
-        if (name.tagClass != Der.CONTEXT) return null
-        val content = name.content
-        return when (name.tagNumber) {
-            1 -> "email: ${String(content, Charsets.US_ASCII)}"
-            2 -> "DNS: ${String(content, Charsets.US_ASCII)}"
-            4 -> "DirName: ${runCatching { X500Principal(name.children().first().encoded).name }.getOrDefault("?")}"
-            6 -> "URI: ${String(content, Charsets.US_ASCII)}"
-            7 -> "IP: ${runCatching { InetAddress.getByAddress(content).hostAddress }.getOrDefault("?")}"
-            else -> null
-        }
+        return GeneralNames.describe(value.content)
     }
 }

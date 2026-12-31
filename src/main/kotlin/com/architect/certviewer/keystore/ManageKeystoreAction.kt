@@ -1,6 +1,6 @@
 package com.architect.certviewer.keystore
 
-import com.architect.certviewer.ViewerEditorProvider
+import com.architect.certviewer.settings.KeystoreFiles
 import com.architect.certviewer.tools.CertificateTools
 import com.architect.certviewer.tools.CompareCertificatesDialog
 import com.architect.certviewer.tools.KeyChoice
@@ -45,8 +45,10 @@ class ManageKeystoreAction : DumbAwareAction() {
     private fun manage(project: Project, file: VirtualFile) {
         val operation = choose(project, file.name, OPERATIONS) ?: return
         withPassword(project, "Keystore password") { storePassword ->
-            val manager = runCatching { KeystoreManager.open(file.contentsToByteArray(), storePassword, storeType(file)) }
-                .getOrElse { return@withPassword error(project, "Could not open keystore. Check its password and format.") }
+            val manager = runCatching {
+                val content = file.contentsToByteArray()
+                KeystoreManager.open(content, storePassword, requireNotNull(KeystoreFiles.type(file, content)))
+            }.getOrElse { return@withPassword error(project, "Could not open keystore. Check its password and format.") }
             when (operation) {
                 "Import certificate" -> importCertificate(project, file, manager, storePassword)
                 "Import private key and chain" -> importPrivateKey(project, file, manager, storePassword)
@@ -226,7 +228,6 @@ class ManageKeystoreAction : DumbAwareAction() {
         FileChooser.chooseFile(FileChooserDescriptorFactory.createSingleFolderDescriptor().withTitle("Choose Keystore Directory"), project, selected?.let { if (it.isDirectory) it else it.parent } ?: project.guessProjectDir())
 
     private fun error(project: Project, message: String) { Messages.showErrorDialog(project, message, "CertView Keystore") }
-    private fun storeType(file: VirtualFile): String = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()] ?: error("Unsupported keystore")
     private fun isWritableStore(file: VirtualFile): Boolean = !file.isDirectory && file.extension?.lowercase() in setOf("jks", "p12", "pfx")
 
     private companion object {
