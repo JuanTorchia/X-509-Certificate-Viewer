@@ -226,7 +226,8 @@
         
         <fileType name="Certificate File" 
                   implementationClass="com.architect.certviewer.CertificateFileType" 
-                  extensions="der;p7b;p7c;crl;p12;pfx;jks;jceks"/>
+                  extensions="der;p7b;p7c;crl;p12;pfx;jks;jceks;keystore;truststore"
+                  fileNames="cacerts"/>
 
         <fileType name="PEM Certificate"
                   implementationClass="com.architect.certviewer.PemFileType"

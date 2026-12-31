@@ -7,6 +7,7 @@ import com.architect.certviewer.model.CertificateDocuments
 import com.architect.certviewer.rating.RatingPrompt
 import com.architect.certviewer.remote.FetchedChainReport
 import com.architect.certviewer.remote.FetchedChains
+import com.architect.certviewer.settings.KeystoreFiles
 import com.architect.certviewer.settings.KeystoreOpener
 import com.architect.certviewer.settings.KeystorePasswords
 import com.architect.certviewer.settings.KeystoreResult
@@ -36,7 +37,7 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
         if (file.isDirectory) return false
         val extension = file.extension?.lowercase() ?: ""
         if (extension in PemFileType.EXTENSIONS) return isDerOrRecognisedPem(file)
-        if (extension in VIEWER_EXTENSIONS) return true
+        if (extension in VIEWER_EXTENSIONS || KeystoreFiles.isKeystore(file)) return true
         val sniffed = extension in SNIFFED_EXTENSIONS ||
             (extension.isEmpty() && (file.fileType is PlainTextFileType || file.fileType is UnknownFileType))
         return sniffed && file.length <= X509ParserService.MAX_CERTIFICATE_BYTES && hasCertificateContent(file)
@@ -54,8 +55,7 @@ class ViewerEditorProvider : FileEditorProvider, DumbAware {
     companion object {
         const val EDITOR_TYPE_ID = "x509-certificate-viewer"
 
-        val KEYSTORE_TYPES = mapOf("p12" to "PKCS12", "pfx" to "PKCS12", "jks" to "JKS", "jceks" to "JCEKS")
-        val VIEWER_EXTENSIONS = PemFileType.EXTENSIONS + setOf("der", "p7b", "p7c", "crl") + KEYSTORE_TYPES.keys
+        val VIEWER_EXTENSIONS = PemFileType.EXTENSIONS + setOf("der", "p7b", "p7c", "crl") + KeystoreFiles.EXTENSIONS
 
         /** Files that open in the viewer only when their bytes hold a certificate, request or CRL; also plain files without extension. */
         private val SNIFFED_EXTENSIONS = setOf("txt", "key")
@@ -146,10 +146,8 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
 
     private fun loadCertificate() {
         if (disposed) return
-        val keystoreType = ViewerEditorProvider.KEYSTORE_TYPES[file.extension?.lowercase()]
-
         try {
-            val maxBytes = if (keystoreType != null) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.maxDocumentBytes(file.extension)
+            val maxBytes = if (KeystoreFiles.isKeystore(file)) X509ParserService.MAX_KEYSTORE_BYTES else X509ParserService.maxDocumentBytes(file.extension)
             if (file.length > maxBytes) {
                 view.displayError(
                     "File is too large for Certificate Viewer. Maximum supported size is ${X509ParserService.formatBytes(maxBytes.toLong())}.",
@@ -158,6 +156,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
             }
 
             val content = readContent()
+            val keystoreType = KeystoreFiles.type(file, content)
             if (keystoreType != null) loadKeystore(content, keystoreType) else loadDocument(content, maxBytes)
         } catch (e: Exception) {
             if (!disposed) {

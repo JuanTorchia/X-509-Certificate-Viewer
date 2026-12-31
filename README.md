@@ -142,6 +142,7 @@ Current IntelliJ file associations:
 | `.crl` | Certificate revocation list (PEM or DER) |
 | `.p12`, `.pfx` | PKCS#12 keystore |
 | `.jks`, `.jceks` | Java keystore |
+| `cacerts`, `.truststore`, `.keystore` | Java keystore; JKS, JCEKS or PKCS#12 by content. The default password of a JDK `cacerts` is `changeit`; recent JDKs ship it without one |
 
 `.pem`, `.crt`, `.cer`, `.cert`, `.csr` and `.req` files are text files: they
 open in the certificate viewer with a **Text** tab next to it, so you can edit

@@ -5,7 +5,6 @@ import com.architect.certviewer.ui.PasswordDialog
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.service
 import com.intellij.openapi.vfs.VirtualFile
-import java.nio.ByteBuffer
 import java.security.cert.X509Certificate
 
 sealed interface KeystoreResult {
@@ -42,7 +41,7 @@ object KeystoreOpener {
         // Some stores open without a password. The JDK then skips encrypted PKCS#12 certificates without failing,
         // so finding none is only an answer for JKS and JCEKS, which never encrypt them.
         val algorithms = if (type == "PKCS12") Pkcs12AlgorithmInspector.inspect(content) else null
-        (tryParse(null)?.takeIf { it.isNotEmpty() || isJksOrJceks(content) } ?: tryParse(CharArray(0)))?.let { return KeystoreResult.Opened(it, remembered = false, algorithms) }
+        (tryParse(null)?.takeIf { it.isNotEmpty() || KeystoreFiles.javaKeystoreType(content) != null } ?: tryParse(CharArray(0)))?.let { return KeystoreResult.Opened(it, remembered = false, algorithms) }
 
         KeystorePasswords.get(file)?.let { stored ->
             val certs = try {
@@ -74,10 +73,4 @@ object KeystoreOpener {
             entered.fill('\u0000')
         }
     }
-
-    // By content: the JDK also opens a PKCS#12 file named .jks.
-    private fun isJksOrJceks(content: ByteArray): Boolean =
-        content.size >= Int.SIZE_BYTES && ByteBuffer.wrap(content).int in JAVA_KEYSTORE_MAGICS
-
-    private val JAVA_KEYSTORE_MAGICS = setOf(0xFEEDFEED.toInt(), 0xCECECECE.toInt())
 }

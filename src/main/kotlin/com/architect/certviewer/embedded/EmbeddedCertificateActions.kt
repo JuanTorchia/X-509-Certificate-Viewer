@@ -73,13 +73,13 @@ class EmbeddedCertificateLineMarkerProvider : LineMarkerProviderDescriptor() {
     }
 
     private fun tooltip(certificates: List<X509Certificate>): String = certificates.joinToString("<hr>", "<html>", "<br>Click to open in the CertView viewer.</html>") { cert ->
-        val sans = runCatching { cert.subjectAlternativeNames?.joinToString { it[1].toString() } }.getOrNull()
+        val sans = service<X509ParserService>().getSubjectAlternativeNames(cert).joinToString()
         listOfNotNull(
             "<b>${StringUtil.escapeXmlEntities(Validity.label(cert))}</b>",
             "Subject: ${StringUtil.escapeXmlEntities(cert.subjectX500Principal.name)}",
             "Issuer: ${StringUtil.escapeXmlEntities(cert.issuerX500Principal.name)}",
             "Valid: ${Validity.date(cert.notBefore.toInstant())} to ${Validity.date(cert.notAfter.toInstant())}",
-            sans?.let { "SANs: ${StringUtil.escapeXmlEntities(it)}" },
+            sans.takeIf(String::isNotEmpty)?.let { "SANs: ${StringUtil.escapeXmlEntities(it)}" },
             "SHA-256: ${service<X509ParserService>().getFingerprint(cert, "SHA-256")}",
         ).joinToString("<br>")
     }
