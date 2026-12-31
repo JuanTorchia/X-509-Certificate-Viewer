@@ -10,7 +10,7 @@ import com.intellij.openapi.ui.popup.JBPopupFactory
 class GitHubLinksAction : AnAction() {
     private val links = linkedMapOf(
         "Star on GitHub" to RatingPrompt.REPO_URL,
-        "Report an issue" to "${RatingPrompt.REPO_URL}/issues/new/choose",
+        "Report an issue" to RatingPrompt.NEW_ISSUE_URL,
         "Ask in Discussions" to "${RatingPrompt.REPO_URL}/discussions",
     )
 

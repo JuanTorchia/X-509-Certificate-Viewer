@@ -257,7 +257,7 @@ class CertificateFileEditor(private val project: Project, private val file: Virt
     }
 
     override fun getComponent(): JComponent = view.content
-    override fun getPreferredFocusedComponent(): JComponent? = view.content
+    override fun getPreferredFocusedComponent(): JComponent = view.focusTarget
     override fun getFile(): VirtualFile = file
     override fun getName(): String = "Certificate Viewer"
     override fun setState(state: FileEditorState) {}

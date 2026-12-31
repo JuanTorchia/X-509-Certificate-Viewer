@@ -13,6 +13,7 @@ import com.architect.certviewer.model.P256CaDependency
 import com.architect.certviewer.model.Validity
 import com.architect.certviewer.model.ValidityLevel
 import com.architect.certviewer.model.ValiditySummary
+import com.architect.certviewer.rating.RatingPrompt
 import com.architect.certviewer.settings.CertViewSettings
 import com.architect.certviewer.settings.Pkcs12Algorithms
 import com.architect.certviewer.bundle.BundleFinding
@@ -28,6 +29,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.ide.CopyPasteManager
 import com.intellij.ui.JBColor
+import com.intellij.ui.RelativeFont
 import com.intellij.ui.components.ActionLink
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -52,6 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.LayoutFocusTraversalPolicy
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 import javax.swing.SwingConstants
@@ -60,6 +63,9 @@ import javax.swing.JProgressBar
 class CertificateDetailView {
     val content: JPanel = JPanel(BorderLayout())
     private val scrollContent = JPanel(BorderLayout())
+
+    /** Takes the focus when the editor opens. It must be inside [content]: Tab from [content] itself leaves its focus cycle. */
+    val focusTarget = JBScrollPane(scrollContent)
     private val statusLabel = JBLabel("No certificate loaded").apply {
         font = font.deriveFont(Font.BOLD, 18f)
         foreground = UIUtil.getLabelForeground()
@@ -70,7 +76,7 @@ class CertificateDetailView {
         content.border = JBUI.Borders.empty(20)
         content.background = UIUtil.getPanelBackground()
         
-        val scrollPane = JBScrollPane(scrollContent).apply {
+        focusTarget.apply {
             border = JBUI.Borders.empty()
             viewport.background = UIUtil.getPanelBackground()
         }
@@ -78,8 +84,26 @@ class CertificateDetailView {
         scrollContent.background = UIUtil.getPanelBackground()
         scrollContent.border = JBUI.Borders.emptyRight(10)
         
-        content.add(scrollPane, BorderLayout.CENTER)
+        content.add(focusTarget, BorderLayout.CENTER)
+        content.add(createFooter(), BorderLayout.SOUTH)
+
+        // The IDE's editor panel answers every Tab with the editor's preferred component, so without its own
+        // focus cycle no link in the viewer can be reached with the keyboard.
+        content.isFocusCycleRoot = true
+        content.focusTraversalPolicy = LayoutFocusTraversalPolicy()
     }
+
+    // Outside the scroll pane, so it stays in place while a file loads and when it cannot be read.
+    private fun createFooter(): JPanel = JPanel(FlowLayout(FlowLayout.LEADING, 0, 0)).apply {
+        isOpaque = false
+        border = JBUI.Borders.emptyTop(10)
+        add(footerLink("Report a problem", RatingPrompt.NEW_ISSUE_URL))
+        add(RelativeFont.SMALL.install(JBLabel(" · ").apply { foreground = JBUI.CurrentTheme.ContextHelp.FOREGROUND }))
+        add(footerLink("Star on GitHub", RatingPrompt.REPO_URL))
+    }
+
+    private fun footerLink(text: String, url: String): ActionLink =
+        RelativeFont.SMALL.install(ActionLink(text) { BrowserUtil.browse(url) }.apply { toolTipText = url })
 
     // Loading placeholders are posted from the EDT and results from a pooled thread, possibly under different
     // modality states, so they can arrive out of order. Each update carries the load it belongs to: a result
