@@ -4,6 +4,11 @@
 
 ### Changed
 
+- The P-256 CA finding adds that Windows stops trusting ECDSA P-256 roots on
+  2027-02-23, as Microsoft announced on 2026-12-04
+  (https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md),
+  and is an error from that date when the CA is the root. It also names
+  Microsoft Edge, which rejects P-256 CAs from 2027-03-15 like Chrome 164.
 - **Settings | Tools | CertView X.509 | Certificate Radar** now names the
   expiry warning threshold explicitly. It accepts 1–3650 days (30 by default),
   including common 60- and 90-day change windows. Applying a new value
@@ -15,6 +20,25 @@
   chose Rate, Star on GitHub or Don't ask again is not asked again.
 
 ### Fixed
+
+- Subject and Issuer show every attribute as text. Attributes such as
+  serialNumber, emailAddress, organizationIdentifier, givenName or title
+  appeared as `2.5.4.5=#1310435549542032303132...` in the viewer, requests, CRL
+  issuers, Compare Certificates, Remote Hosts Radar and the embedded
+  certificate hover. They now read `serialNumber=CUIT 20123456789`. An attribute
+  type CertView does not know keeps its OID, with a readable value. A certificate
+  whose common name shares an RDN with another attribute, such as
+  `CN=Name+serialNumber=1`, is titled with the common name instead of the whole
+  subject.
+- Subject alternative names show every entry in readable form. A smart card UPN
+  or other `otherName` appeared as `[B@1a2b3c`, and a certificate request left
+  out the `otherName` and registered ID. They now read `otherName: UPN
+  (1.3.6.1.4.1.311.20.2.3): user@corp.example`, `DirName: CN=Name,O=Example` and
+  `RID: 1.2.3.4`. A value CertView cannot decode is shown as DER.
+- The JDK `cacerts` and `.truststore` and `.keystore` files open in the viewer,
+  as JKS, JCEKS or PKCS#12 according to their content. Convert to PEM, Compare
+  Certificates and Certificate Radar read them too. CertView did not recognise
+  them.
 
 - **Check Revocation** gets OCSP answers from DigiCert, Amazon, GoDaddy,
   Microsoft and Sectigo. They reject or ignore the SHA-256 certificate ID that

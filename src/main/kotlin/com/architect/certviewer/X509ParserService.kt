@@ -1,5 +1,7 @@
 package com.architect.certviewer
 
+import com.architect.certviewer.asn1.Der
+import com.architect.certviewer.model.GeneralNames
 import com.architect.certviewer.settings.Pkcs12Pbmac1
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
@@ -100,19 +102,10 @@ class X509ParserService {
     // they never imply trust, path validation, or revocation checks.
 
     fun getSubjectAlternativeNames(cert: X509Certificate): List<String> {
+        // The JDK returns otherName, x400Address and ediPartyName as raw bytes, so read the extension itself.
+        val extension = cert.getExtensionValue(SUBJECT_ALT_NAME_OID) ?: return emptyList()
         return try {
-            cert.subjectAlternativeNames.orEmpty().mapNotNull { entry ->
-                val type = entry.getOrNull(0) as? Int ?: return@mapNotNull null
-                val value = entry.getOrNull(1)?.toString() ?: return@mapNotNull null
-                when (type) {
-                    1 -> "email: $value"
-                    2 -> "DNS: $value"
-                    6 -> "URI: $value"
-                    7 -> "IP: $value"
-                    8 -> "OID: $value"
-                    else -> value
-                }
-            }
+            GeneralNames.describe(Der.parse(extension).content)
         } catch (e: Exception) {
             emptyList()
         }
@@ -173,6 +166,7 @@ class X509ParserService {
         fun maxDocumentBytes(extension: String?): Int =
             if (extension.equals("crl", ignoreCase = true)) MAX_CRL_BYTES else MAX_CERTIFICATE_BYTES
 
+        private const val SUBJECT_ALT_NAME_OID = "2.5.29.17"
         private const val SUBJECT_KEY_IDENTIFIER_OID = "2.5.29.14"
         private const val DER_OCTET_STRING_TAG: Byte = 0x04
 

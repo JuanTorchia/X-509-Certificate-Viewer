@@ -5,7 +5,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import javax.naming.ldap.LdapName
 
 enum class ValidityLevel { EXPIRED, NOT_YET_VALID, EXPIRING, VALID }
 
@@ -67,7 +66,6 @@ object Validity {
 
     private fun days(from: Instant, to: Instant): Long = Duration.between(from, to).toDays()
 
-    fun label(cert: X509Certificate): String = runCatching {
-        LdapName(cert.subjectX500Principal.name).rdns.lastOrNull { it.type.equals("CN", ignoreCase = true) }?.value?.toString()
-    }.getOrNull() ?: cert.subjectX500Principal.name.ifEmpty { cert.serialNumber.toString(16).uppercase() }
+    fun label(cert: X509Certificate): String = cert.subjectX500Principal.commonName
+        ?: cert.subjectX500Principal.readableName.ifEmpty { cert.serialNumber.toString(16).uppercase() }
 }

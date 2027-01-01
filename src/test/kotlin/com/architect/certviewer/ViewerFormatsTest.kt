@@ -17,6 +17,15 @@ class ViewerFormatsTest : BasePlatformTestCase() {
         }
     }
 
+    fun testTruststoresWithoutATypedExtensionOpenInTheViewer() {
+        for (name in listOf("cacerts", "client.truststore", ".truststore", "debug.keystore", ".keystore")) {
+            val file = binaryFile(name, byteArrayOf(0x30, 0))
+            assertSame(name, CertificateFileType::class.java, file.fileType.javaClass)
+            assertEquals(name, listOf(ViewerEditorProvider.EDITOR_TYPE_ID), editorTypes(file))
+        }
+        assertFalse(ViewerEditorProvider.EDITOR_TYPE_ID in editorTypes(textFile("cacerts.md", "# cacerts")))
+    }
+
     fun testCertificateSavedAsTxtOrKeyIsRecognisedByContent() {
         val pem = TestPki.pem("CERTIFICATE", TestPki.certificate("sniffed.example.test").encoded)
         for (name in listOf("cert.txt", "cert.key", "CERTIFICATE")) {

@@ -8,16 +8,19 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECFieldFp
 import java.time.Instant
 
-/** [index] is the certificate of the chain the finding belongs to: the P-256 CA itself, or the one it issued when the CA is a root outside the chain. */
-data class P256CaDependency(val index: Int, val caName: String, val inChain: Boolean)
+/** [index] is the certificate of the chain the finding belongs to: the P-256 CA itself, or the one it issued when the CA is a root outside the chain. [isRoot] when the chain ends at it. */
+data class P256CaDependency(val index: Int, val caName: String, val inChain: Boolean, val isRoot: Boolean)
 
 /**
  * Chrome Root Program, CCADB public list, 2026-12-04: from 2027-03-15 (Chrome 164) Chrome rejects TLS
  * certificates chaining to a Chrome Root Store root if any CA certificate in the chain, root or subordinate,
  * has an ECDSA P-256 key, whenever the certificate was issued. Subscriber (leaf) keys are not affected.
+ * Microsoft Edge applies the same rule from the same date (Microsoft Edge blog, 2026-12-04).
  */
 object ChromeP256 {
     val ENFORCEMENT: Instant = Instant.parse("2027-03-15T00:00:00Z")
+    /** Microsoft Trusted Root Program, 2026-12-04: Windows removes trust in ECDSA P-256 roots. Intermediates are not affected. */
+    val WINDOWS_ROOT_REMOVAL: Instant = Instant.parse("2027-02-23T00:00:00Z")
     const val STATUS = "P-256 CA (Chrome 164)"
 
     private val P256_PRIME = BigInteger("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff", 16)
@@ -61,17 +64,18 @@ object ChromeP256 {
             path.forEachIndexed { position, (cert, index) ->
                 if ((position == 0 && cert.basicConstraints < 0) || !isP256(cert)) return@forEachIndexed
                 val owner = index ?: requireNotNull(path[position - 1].second)
-                found.getOrPut(owner to cert) { P256CaDependency(owner, Validity.label(cert), index != null) }
+                found.getOrPut(owner to cert) { P256CaDependency(owner, Validity.label(cert), index != null, cert in anchorSet) }
             }
         }
         return found.values.sortedBy { it.index }
     }
 
-    fun enforced(now: Instant): Boolean = now >= ENFORCEMENT
+    fun enforced(dependency: P256CaDependency, now: Instant): Boolean = now >= if (dependency.isRoot) WINDOWS_ROOT_REMOVAL else ENFORCEMENT
 
     fun message(dependency: P256CaDependency, now: Instant = Instant.now()): String {
         val subject = if (dependency.inChain) "This CA certificate has" else "Issuing root \"${dependency.caName}\" has"
-        return "$subject an ECDSA P-256 key: ${if (enforced(now)) "since" else "from"} 2027-03-15 (Chrome 164) Chrome rejects publicly-trusted chains " +
+        val windows = if (dependency.isRoot) "Windows ${if (now >= WINDOWS_ROOT_REMOVAL) "stopped" else "stops"} trusting P-256 roots on 2027-02-23, and " else ""
+        return "$subject an ECDSA P-256 key: $windows${if (now >= ENFORCEMENT) "since" else "from"} 2027-03-15 Chrome 164 and Microsoft Edge reject publicly-trusted chains " +
             "that include a P-256 CA, including certificates already issued. Reissue from a CA chain without P-256 keys (P-384 or RSA 3072+)."
     }
 

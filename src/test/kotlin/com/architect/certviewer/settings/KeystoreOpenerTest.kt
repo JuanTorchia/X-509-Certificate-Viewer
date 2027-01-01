@@ -47,6 +47,26 @@ class KeystoreOpenerTest : BasePlatformTestCase() {
         assertSame(KeystoreResult.Cancelled, KeystoreOpener.open(file, content, "JKS", prompt = false))
     }
 
+    fun testTruststoreTypeComesFromTheContent() {
+        val certificate = TestPki.certificate("Truststore CA", ca = true)
+        for (name in listOf("cacerts", "client.truststore", ".keystore")) {
+            for (type in listOf("JKS", "JCEKS", "PKCS12")) {
+                val content = store(type) { setCertificateEntry("ca", certificate) }
+                val file = binaryFile("$type/$name", content)
+                assertEquals("$type/$name", type, KeystoreFiles.type(file, content))
+                KeystorePasswords.remember(file, password)
+                try {
+                    assertEquals("$type/$name", listOf(certificate), (CertificateSources.load(project, file) as LoadResult.Loaded).certificates)
+                } finally {
+                    KeystorePasswords.forget(file)
+                }
+            }
+            val pem = binaryFile("PEM/$name", TestPki.pem("CERTIFICATE", certificate.encoded).toByteArray())
+            assertNull(name, KeystoreFiles.type(pem, pem.contentsToByteArray()))
+            assertEquals(name, listOf(certificate), (CertificateSources.load(project, pem) as LoadResult.Loaded).certificates)
+        }
+    }
+
     fun testToolsReportAStoreWithoutCertificates() {
         val result = CertificateSources.load(project, binaryFile("tool.jks", store("JKS")))
 
