@@ -1,12 +1,13 @@
 package com.architect.certviewer.bundle
 
+import com.architect.certviewer.model.commonName
 import com.architect.certviewer.model.isIssuedBy
+import com.architect.certviewer.model.readableName
 import java.io.ByteArrayInputStream
 import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.Base64
-import javax.naming.ldap.LdapName
 
 enum class BundleSeverity { ERROR, WARNING, INFO }
 
@@ -43,7 +44,7 @@ object PemBundleReview {
     private class PemBlock(val type: String, val body: String, val start: Int, val end: Int, val headerEnd: Int)
 
     private class ReviewCert(val block: PemBlock, val x509: X509Certificate) {
-        val label: String = commonName(x509) ?: x509.serialNumber.toString(16).uppercase()
+        val label: String = x509.subjectX500Principal.commonName ?: x509.serialNumber.toString(16).uppercase()
         val spkiSha256: ByteArray = sha256(x509.publicKey.encoded)
         val isCA: Boolean = x509.basicConstraints >= 0
         val selfSigned: Boolean = x509.isIssuedBy(x509)
@@ -109,7 +110,7 @@ object PemBundleReview {
             findings += finding(
                 BundleFindingCode.MISSING_ISSUER,
                 BundleSeverity.INFO,
-                "No issuer certificate for \"${top.label}\" in this file (issuer: ${top.x509.issuerX500Principal.name}). " +
+                "No issuer certificate for \"${top.label}\" in this file (issuer: ${top.x509.issuerX500Principal.readableName}). " +
                     "Servers usually need to send the intermediate certificate after the leaf; ignore this if it lives in another file.",
                 top.block,
             )
@@ -241,10 +242,6 @@ object PemBundleReview {
     // RFC 1421 headers (Proc-Type, DEK-Info) precede a blank line; they are not part of the base64 body.
     private fun decodeBody(body: String): ByteArray =
         Base64.getMimeDecoder().decode(body.lineSequence().filterNot { ':' in it }.joinToString(""))
-
-    private fun commonName(cert: X509Certificate): String? = runCatching {
-        LdapName(cert.subjectX500Principal.name).rdns.lastOrNull { it.type.equals("CN", ignoreCase = true) }?.value?.toString()
-    }.getOrNull()
 
     private fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
 }

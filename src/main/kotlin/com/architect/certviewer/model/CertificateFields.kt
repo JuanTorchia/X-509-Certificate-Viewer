@@ -10,8 +10,8 @@ object CertificateFields {
     fun of(cert: X509Certificate): List<Pair<String, String>> {
         val parser = service<X509ParserService>()
         val rows = mutableListOf<Pair<String, String>>()
-        rows += "Subject" to cert.subjectX500Principal.name
-        rows += "Issuer" to cert.issuerX500Principal.name
+        rows += "Subject" to cert.subjectX500Principal.readableName
+        rows += "Issuer" to cert.issuerX500Principal.readableName
         rows += "Serial" to cert.serialNumber.toString(16).uppercase()
         rows += "Not Before" to Validity.date(cert.notBefore.toInstant())
         rows += "Not After" to Validity.date(cert.notAfter.toInstant())

@@ -53,6 +53,27 @@ class ChromeP256Test {
     }
 
     @Test
+    fun aP256RootAddsTheWindowsDateAndAnIntermediateDoesNot() {
+        val (leaf, intermediate) = chain("p256-intermediate-chain.pem")
+        val root = ChromeP256.dependencies(listOf(leaf), listOf(intermediate)).single()
+        val subordinate = ChromeP256.dependencies(listOf(leaf, intermediate), anchors).single()
+        fun at(dependency: P256CaDependency, date: String): Pair<Boolean, String> {
+            val instant = Instant.parse(date)
+            return ChromeP256.enforced(dependency, instant) to ChromeP256.message(dependency, instant).substringAfter("key: ").substringBefore(" reject")
+        }
+        val browsers = "2027-03-15 Chrome 164 and Microsoft Edge"
+        assertEquals(false to "Windows stops trusting P-256 roots on 2027-02-23, and from $browsers", at(root, "2027-02-22T23:59:59Z"))
+        assertEquals(true to "Windows stopped trusting P-256 roots on 2027-02-23, and from $browsers", at(root, "2027-02-23T00:00:00Z"))
+        assertEquals(true to "Windows stopped trusting P-256 roots on 2027-02-23, and since $browsers", at(root, "2027-03-15T00:00:00Z"))
+        assertEquals(false to "from $browsers", at(subordinate, "2027-02-23T00:00:00Z"))
+        assertEquals(true to "since $browsers", at(subordinate, "2027-03-15T00:00:00Z"))
+
+        fun radar(date: String) = RadarRules.analyze(listOf(leaf), null, Instant.parse(date), 30, anchors = listOf(intermediate)).filter { it.kind.title == ChromeP256.STATUS }.map { it.kind }
+        assertEquals(listOf(RadarKind.P256_CA), radar("2027-02-22T00:00:00Z"))
+        assertEquals(listOf(RadarKind.P256_CA_REJECTED), radar("2027-02-23T00:00:00Z"))
+    }
+
+    @Test
     fun theRealGoogleTrustServicesWe1ChainIsFlaggedAgainstTheJdkRoots() {
         assertEquals(listOf(1 to "WE1"), ChromeP256.dependencies(chain("cloudflare-chain.pem")).map { it.index to it.caName })
     }

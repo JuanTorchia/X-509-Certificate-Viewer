@@ -13,6 +13,7 @@ import com.architect.certviewer.model.P256CaDependency
 import com.architect.certviewer.model.Validity
 import com.architect.certviewer.model.ValidityLevel
 import com.architect.certviewer.model.ValiditySummary
+import com.architect.certviewer.model.readableName
 import com.architect.certviewer.settings.CertViewSettings
 import com.architect.certviewer.settings.Pkcs12Algorithms
 import com.architect.certviewer.bundle.BundleFinding
@@ -328,9 +329,9 @@ class CertificateDetailView {
     private fun createP256Banner(certs: List<X509Certificate>, dependencies: List<P256CaDependency>): JPanel {
         val now = Instant.now()
         val rows = JPanel(VerticalLayout(6)).apply { isOpaque = false }
-        rows.add(JBLabel("Chrome P-256 CA distrust (Chrome Root Program, CCADB 2026-12-04)").apply { font = font.deriveFont(Font.BOLD) })
-        val icon = if (ChromeP256.enforced(now)) AllIcons.General.Error else AllIcons.General.Warning
+        rows.add(JBLabel("P-256 CA distrust (Chrome Root Program and Microsoft, 2026-12-04)").apply { font = font.deriveFont(Font.BOLD) })
         dependencies.forEach { dependency ->
+            val icon = if (ChromeP256.enforced(dependency, now)) AllIcons.General.Error else AllIcons.General.Warning
             val text = "${Validity.label(certs[dependency.index])}: ${ChromeP256.message(dependency, now)}"
             rows.add(JBLabel("<html>${StringUtil.escapeXmlEntities(text)}</html>", icon, SwingConstants.LEADING).apply { setAllowAutoWrapping(true) })
         }
@@ -385,7 +386,7 @@ class CertificateDetailView {
 
     private fun createRequestCard(request: CertificateRequest): JPanel {
         val rows = mutableListOf<Pair<String, String>>()
-        rows += "Subject" to request.subject.name.ifEmpty { "(empty)" }
+        rows += "Subject" to request.subject.readableName.ifEmpty { "(empty)" }
         rows += "Public Key" to request.publicKeyDescription
         rows += "Signature" to request.signatureAlgorithm
         if (request.subjectAlternativeNames.isNotEmpty()) rows += "Subject Alt Names" to request.subjectAlternativeNames.joinToString(", ")
@@ -402,7 +403,7 @@ class CertificateDetailView {
     private fun createCrlCard(crl: X509CRL): JPanel {
         val revoked = crl.revokedCertificates.orEmpty().sortedBy { it.revocationDate }
         val rows = mutableListOf<Pair<String, String>>()
-        rows += "Issuer" to crl.issuerX500Principal.name
+        rows += "Issuer" to crl.issuerX500Principal.readableName
         rows += "This Update" to Validity.date(crl.thisUpdate.toInstant())
         crl.nextUpdate?.let { rows += "Next Update" to Validity.date(it.toInstant()) }
         rows += "Signature" to (Oids.signatureAlgorithm(crl.sigAlgOID) ?: crl.sigAlgName)

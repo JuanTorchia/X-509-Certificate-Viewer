@@ -93,7 +93,7 @@ object RadarRules {
         }
         for (dependency in ChromeP256.dependencies(certificates, anchors)) {
             val cert = certificates[dependency.index]
-            val kind = if (ChromeP256.enforced(now)) RadarKind.P256_CA_REJECTED else RadarKind.P256_CA
+            val kind = if (ChromeP256.enforced(dependency, now)) RadarKind.P256_CA_REJECTED else RadarKind.P256_CA
             issues += RadarIssue(kind, Validity.label(cert), ChromeP256.message(dependency, now), cert.notAfter.toInstant())
         }
         if (pemText != null && certificates.size > 1) {

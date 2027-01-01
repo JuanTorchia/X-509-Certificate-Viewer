@@ -89,7 +89,9 @@ Use it when you need to quickly inspect:
 - local PEM, DER, CRT, and CER certificate files
 - PKCS#12 keystores used by Java services and integrations
 - JKS and JCEKS keystores in legacy or enterprise Java systems
-- subject, issuer, serial number, validity dates, and common certificate data
+- subject and issuer with every attribute as text (including serialNumber,
+  emailAddress, DC, UID and organizationIdentifier), serial number, validity
+  dates, and common certificate data
 - CA/B Forum SC-081 lifetime limits, renewal planning, and opt-in revocation status
 - certificate files during secure backend, PKI, identity, and signing work
 
@@ -294,7 +296,7 @@ whole project:
 | Password-protected keystore that was not scanned | Info |
 | Public TLS lifetime exceeds the current SC-081 maximum | Error |
 | Lifetime needs renewal automation before a future SC-081 reduction | Warning |
-| Publicly-trusted chain with an ECDSA P-256 CA certificate, root or intermediate: from 2027-03-15 (Chrome 164) [Chrome rejects it](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o), including certificates already issued. A leaf's own P-256 key does not count; only chains that reach a root of the JDK `cacerts` the IDE runs on are checked, so private CAs are never reported. The viewer shows the same finding in a banner | Warning, Error from 2027-03-15 |
+| Publicly-trusted chain with an ECDSA P-256 CA certificate, root or intermediate: from 2027-03-15 [Chrome 164](https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o) and [Microsoft Edge](https://blogs.windows.com/msedgedev/2026/12/04/post-quantum-certificate-changes-coming-to-microsoft-edge/) reject it, including certificates already issued. When the P-256 CA is the root, the finding adds that [Windows stops trusting it on 2027-02-23](https://github.com/TrustedRootProgram/Program-Requirements/blob/main/Announcements.md). A leaf's own P-256 key does not count; only chains that reach a root of the JDK `cacerts` the IDE runs on are checked, so private CAs are never reported. The viewer shows the same finding in a banner | Warning, Error from 2027-03-15 (from 2027-02-23 for a P-256 root) |
 | Public TLS certificate asserts both serverAuth and clientAuth ([Chrome Root Program Policy 1.8 §1.3.2](https://googlechrome.github.io/chromerootprogram/crp/policy/): serverAuth-only from 2027-03-15) | Info, Warning when issued from 2027-03-15 |
 
 - It scans the certificate and keystore extensions listed above in project

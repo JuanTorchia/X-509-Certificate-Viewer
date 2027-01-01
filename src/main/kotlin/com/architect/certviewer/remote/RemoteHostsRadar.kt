@@ -2,6 +2,7 @@ package com.architect.certviewer.remote
 
 import com.architect.certviewer.model.ChromeP256
 import com.architect.certviewer.model.Validity
+import com.architect.certviewer.model.readableName
 import com.architect.certviewer.radar.RadarRules
 import java.net.Proxy
 import java.security.cert.X509Certificate
@@ -50,7 +51,7 @@ object RemoteHostRules {
             if (RadarRules.weakKey(leaf) != null) add("weak key")
             if (isEmpty()) add("OK")
         }
-        return RemoteHostResult(entry, Validity.label(leaf), leaf.issuerX500Principal.name, days, statuses)
+        return RemoteHostResult(entry, Validity.label(leaf), leaf.issuerX500Principal.readableName, days, statuses)
     }
 
     private fun isSelfSigned(cert: X509Certificate): Boolean =
