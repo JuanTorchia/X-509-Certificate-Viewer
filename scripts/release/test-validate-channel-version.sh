@@ -23,4 +23,6 @@ expect_failure eap 1.9.8-eap.2 1.9.9
 expect_failure beta 1.9.10-beta.1 1.9.9
 expect_failure eap 1.09.10-eap.1 1.9.9
 
+python3 -m unittest discover -s "$script_dir" -p 'test_validate_marketplace_links.py'
+
 printf 'Release channel/version guard tests passed.\n'

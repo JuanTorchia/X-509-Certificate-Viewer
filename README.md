@@ -569,8 +569,8 @@ conservative:
 - CodeQL analyzes Java/Kotlin code.
 - Gradle build, tests, and the 2026.1/2026.2 Plugin Verifier matrix run in CI.
 - The generated Marketplace descriptor is checked for an accidental upper
-  compatibility cap, and Plugin Verifier covers the supported 2026.1/2026.2
-  range.
+  compatibility cap and malformed decoded UTM values, and Plugin Verifier
+  covers the supported 2026.1/2026.2 range.
 - Merging to `main` does not publish to JetBrains Marketplace; releases follow
   the explicit [release policy](docs/RELEASE_POLICY.md).
 - UI Integration runs the full `validateFunctional` gate as an experimental,
