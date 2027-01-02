@@ -175,6 +175,14 @@ val verifyPublishedCompatibility = tasks.register("verifyPublishedCompatibility"
         check(attributes.getNamedItem("until-build") == null) {
             "Expected no until-build cap in ${descriptor.path}; compatibility is guarded by Plugin Verifier."
         }
+
+        providers.exec {
+            commandLine(
+                "python3",
+                "scripts/release/validate_marketplace_links.py",
+                descriptor.path,
+            )
+        }.result.get().assertNormalExitValue()
     }
 }
 
